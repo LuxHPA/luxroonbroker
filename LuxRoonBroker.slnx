@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LuxHPA.RoonBroker/LuxHPA.RoonBroker.csproj" />
+  <Project Path="LuxHPA.RoonBroker.Tests/LuxHPA.RoonBroker.Tests.csproj" />
+</Solution>
