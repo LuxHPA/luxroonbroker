@@ -98,5 +98,27 @@ public sealed class EncodingTests
         Assert.Equal(new WireWriter().UInt64(230).ToArray(), await ValueCodec.EncodeAsync(core.Session, PropertyType.Object, track, "x", core.Token));
     }
 
+    /// <summary>
+    /// A member set to null is left out like an unset one, for every priority and shuffle a play can carry
+    /// </summary>
+    [Fact]
+    public async Task LeavesOutNullStructMembersAsync()
+    {
+        await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55");
+        foreach (PlayPriority priority in Enum.GetValues<PlayPriority>())
+        {
+            foreach (bool? shuffle in new bool?[] { null, false, true })
+            {
+                PlayParameters parameters = new PlayParameters { Priority = priority, Shuffle = shuffle, ClickSource = null };
+                byte[] encoded = await ValueCodec.EncodeAsync(core.Session, PropertyType.Object, parameters, "Sooloos.Broker.Api.PlayParameters", core.Token);
+                WireWriter fields = new WireWriter().Int32(1).Int32((int)priority);
+                if (shuffle is bool set)
+                    fields.Int32(2).Boolean(set);
+                byte[] data = fields.Int32(0).ToArray();
+                Assert.Equal(new WireWriter().UInt64(1).UInt32(1).Int32(data.Length).Bytes(data).ToArray(), encoded);
+            }
+        }
+    }
+
     #endregion
 }

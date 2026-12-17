@@ -102,7 +102,8 @@ public class RoonObject
 }
 
 /// <summary>
-/// A catalog value object. Set only the fields required by a request; omitted fields retain the Core's defaults.
+/// A catalog value object. Set only the fields required by a request; omitted fields, and fields set to null, retain the
+/// Core's defaults.
 /// </summary>
 public abstract class RoonStruct : RoonObject
 {

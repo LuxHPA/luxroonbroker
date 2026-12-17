@@ -214,7 +214,8 @@ internal static class ValueCodec
             {
                 TypeMember member = structure.Schema[i];
                 string name = member.Name.Substring(member.Name.LastIndexOf("::", StringComparison.Ordinal) + 2);
-                if (!structure.Values.TryGetValue(name, out object? field))
+                // A member set to null is left out like an unset one, so the Core keeps its default
+                if (!structure.Values.TryGetValue(name, out object? field) || field == null)
                     continue;
                 // A list member is written length-prefixed, counted, then one value per element
                 PropertyType encoding = structure.MemberTypes[i].StartsWith(ListPrefix, StringComparison.Ordinal)
