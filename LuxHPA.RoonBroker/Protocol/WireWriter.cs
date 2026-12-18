@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Arthur Soares
+// SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+// SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
