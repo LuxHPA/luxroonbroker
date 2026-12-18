@@ -153,16 +153,17 @@ Reply: **yes** waits for the reply; **no** sends without request id.
 | | `Zone` | `Seek` | yes |
 | | `Endpoint` | `SetVolume(int)`, `IncrementVolume(int)`, `SetMute` | no |
 | | `Endpoint` | `SetVolumeDouble`, `IncrementVolumeDouble` | yes |
-| | `Queue` | `ItemsQuery` | yes |
-| | `Queue` | `PlayFromHere` | no |
+| | `Queue` | `ItemsQuery`, `MoveItems` | yes |
+| | `Queue` | `PlayFromHere`, `RemoveAll`, `RemoveItems` | no |
 | | `Transport` | `PlayTrack`, `PlayAlbum`, `PlayPerformer`, `PlayChannel`, `PlayPlaylist`, `PlaySwim`, `PlayAlbumQuery` | yes |
 | device | `SqueezeboxAudioDevice` | `SetDsdStrategy`, `SetMaxSampleRateMultiplier`, `SetDisableVolume`, `SetResyncDelay`, `SetUseFlacCompression` | no |
 | | `SqueezeboxAudioDevice` | `Enable` | no |
 | | `Zone` | `SetName` | no |
 | | `AudioDeviceCommonConfig` | `GetConfigInfo`, `EditConfig` | yes |
 
-Playlist edits go out only for a playlist the Core marks writable, and only with items of that playlist. The volume
-method and units follow the endpoint's volume control.
+Playlist edits go out only for a playlist the Core marks writable, and only with items of that playlist. Queue edits
+go out only to the owned queue, and only with items its live query still lists right before sending; a position names
+the item at that place in the query. The volume method and units follow the endpoint's volume control.
 
 ## The Squeezebox device
 
