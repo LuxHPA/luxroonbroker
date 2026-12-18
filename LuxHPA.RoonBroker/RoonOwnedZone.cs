@@ -117,17 +117,25 @@ public sealed partial class RoonOwnedZone
     }
 
     /// <summary>
-    /// Empties the current owned queue. The Core does not reply: the change shows in the pushed state of the queue.
+    /// Removes the items after the current item of the owned queue, all of them when the queue has no current item; the
+    /// current item and the ones before it stay, and so does the playback. With no item after the current one nothing is
+    /// sent. The Core does not reply: the removal shows in the pushed state of the queue.
     /// </summary>
     /// <param name="cancellationToken">Deadline for sending</param>
-    public async Task ClearQueueAsync(CancellationToken cancellationToken)
+    public async Task RemoveUpcomingFromQueueAsync(CancellationToken cancellationToken)
     {
-        Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
-        await this._session.CallAsync(queue.ObjectId!.Value, "Sooloos.Broker.Api.Queue::RemoveAll()", [], false, cancellationToken,
+        await using RoonQuery<TransportItem> query = await this.OpenQueueAsync(cancellationToken);
+        int? current = this._session.RequireOwnedQueue(this._mac).CurrentItemIndex;
+        TransportItem[] items = query.Items.Skip(current is >= 0 ? current.Value + 1 : 0).ToArray();
+        if (items.Length == 0)
+            return;
+        await this.EditQueueAsync(query, items, "RemoveItems(System.Collections.Generic.IEnumerable<Sooloos.Broker.Api.TransportItem>)",
+            [new ArgumentValue(PropertyType.LengthPrefixed, items, "System.Collections.Generic.IEnumerable<Sooloos.Broker.Api.TransportItem>")],
+            false, cancellationToken,
             () =>
             {
-                if (this._session.RequireOwnedQueue(this._mac).ObjectId != queue.ObjectId)
-                    throw new InvalidOperationException("The owned queue changed");
+                if (this._session.RequireOwnedQueue(this._mac).CurrentItemIndex != current)
+                    throw new InvalidOperationException("The current item of the owned queue changed");
             });
     }
 
@@ -390,8 +398,9 @@ public sealed partial class RoonOwnedZone
     /// <param name="arguments">The arguments</param>
     /// <param name="expectsResponse">Whether the Core replies, with no value</param>
     /// <param name="cancellationToken">Deadline for the edit</param>
+    /// <param name="validate">Checks the queue again right before sending, after its items</param>
     private async Task EditQueueAsync(RoonQuery<TransportItem> query, TransportItem[] items, string method, ArgumentValue[] arguments,
-        bool expectsResponse, CancellationToken cancellationToken)
+        bool expectsResponse, CancellationToken cancellationToken, Action? validate = null)
     {
         Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
         if (query.SourceObjectId != queue.ObjectId)
@@ -407,6 +416,7 @@ public sealed partial class RoonOwnedZone
                     if (!query.Items.Any(current => current.ObjectId == item.ObjectId))
                         throw new InvalidOperationException("The transport item no longer belongs to the owned queue");
                 }
+                validate?.Invoke();
             });
         if (reply.Length != 0)
             throw new InvalidDataException("Unexpected queue edit response");
