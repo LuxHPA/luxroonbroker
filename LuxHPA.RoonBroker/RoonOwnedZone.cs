@@ -120,16 +120,16 @@ public sealed partial class RoonOwnedZone
     }
 
     /// <summary>
-    /// Removes the items after the current item of the owned queue, all of them when the queue has no current item; the
-    /// current item and the ones before it stay, and so does the playback. With no item after the current one nothing is
-    /// sent. The Core does not reply: the removal shows in the pushed state of the queue.
+    /// Removes every item of the owned queue but the current one, all of them when the queue has no current item; the
+    /// current item stays, and so does the playback. With only the current item nothing is sent. The Core does not reply:
+    /// the removal shows in the pushed state of the queue.
     /// </summary>
     /// <param name="cancellationToken">Deadline for sending</param>
-    public async Task RemoveUpcomingFromQueueAsync(CancellationToken cancellationToken)
+    public async Task RemoveOthersFromQueueAsync(CancellationToken cancellationToken)
     {
         await using RoonQuery<TransportItem> query = await this.OpenQueueAsync(cancellationToken);
         int? current = this._session.RequireOwnedQueue(this._mac).CurrentItemIndex;
-        TransportItem[] items = query.Items.Skip(current is >= 0 ? current.Value + 1 : 0).ToArray();
+        TransportItem[] items = query.Items.Where((_, index) => index != current).ToArray();
         if (items.Length == 0)
             return;
         await this.EditQueueAsync(query, items, "RemoveItems(System.Collections.Generic.IEnumerable<Sooloos.Broker.Api.TransportItem>)",

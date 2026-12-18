@@ -47,7 +47,7 @@ public sealed class QueueEditTests
     #region Public methods
 
     /// <summary>
-    /// Clearing removes only the items after the current one; a removal names the item at its position; a move down goes
+    /// Clearing removes every item but the current one; a removal names the item at its position; a move down goes
     /// after the item at the target position and a move up before it, so the item ends there; a move in place sends
     /// nothing
     /// </summary>
@@ -60,7 +60,7 @@ public sealed class QueueEditTests
         await using RoonQuery<TransportItem> held = await zone.OpenQueueAsync(core.Token);
         Assert.Equal([1L, 2L, 3L, 4L], held.Items.Select(item => item.TransportItemId!.Value));
 
-        await zone.RemoveUpcomingFromQueueAsync(core.Token);
+        await zone.RemoveOthersFromQueueAsync(core.Token);
         await zone.RemoveFromQueueAsync(1, core.Token);
         await zone.MoveInQueueAsync(0, 2, core.Token);
         await zone.MoveInQueueAsync(3, 1, core.Token);
@@ -70,7 +70,7 @@ public sealed class QueueEditTests
         AssertCalls(core.CallLog,
             new ExpectedCall(ItemsQuery, "", true),
             new ExpectedCall(ItemsQuery, "", true),
-            new ExpectedCall(RemoveItems, Hex(new WireWriter().Bytes(References(63, 64))), false),
+            new ExpectedCall(RemoveItems, Hex(new WireWriter().Bytes(References(61, 63, 64))), false),
             new ExpectedCall(ItemsQuery, "", true),
             new ExpectedCall(RemoveItems, Hex(new WireWriter().Bytes(References(62))), false),
             new ExpectedCall(ItemsQuery, "", true),
@@ -80,7 +80,8 @@ public sealed class QueueEditTests
     }
 
     /// <summary>
-    /// Clearing with the last item current sends no edit, and clearing a queue with no current item removes every item
+    /// Clearing with the last item current removes the ones before it, and clearing a queue with no current item removes
+    /// every item
     /// </summary>
     [Fact]
     public async Task ClearingKeepsTheCurrentItemAsync()
@@ -88,15 +89,18 @@ public sealed class QueueEditTests
         await using TestCore last = await ConnectAsync(3);
         await using (RoonQuery<TransportItem> held = await last.Session.OwnedZone(s_ownMac).OpenQueueAsync(last.Token))
         {
-            await last.Session.OwnedZone(s_ownMac).RemoveUpcomingFromQueueAsync(last.Token);
+            await last.Session.OwnedZone(s_ownMac).RemoveOthersFromQueueAsync(last.Token);
             await last.Session.PingAsync(last.Token);
         }
-        AssertCalls(last.CallLog, new ExpectedCall(ItemsQuery, "", true), new ExpectedCall(ItemsQuery, "", true));
+        AssertCalls(last.CallLog,
+            new ExpectedCall(ItemsQuery, "", true),
+            new ExpectedCall(ItemsQuery, "", true),
+            new ExpectedCall(RemoveItems, Hex(new WireWriter().Bytes(References(61, 62, 63))), false));
 
         await using TestCore none = await ConnectAsync(null);
         await using (RoonQuery<TransportItem> held = await none.Session.OwnedZone(s_ownMac).OpenQueueAsync(none.Token))
         {
-            await none.Session.OwnedZone(s_ownMac).RemoveUpcomingFromQueueAsync(none.Token);
+            await none.Session.OwnedZone(s_ownMac).RemoveOthersFromQueueAsync(none.Token);
             await none.Session.PingAsync(none.Token);
         }
         AssertCalls(none.CallLog,
