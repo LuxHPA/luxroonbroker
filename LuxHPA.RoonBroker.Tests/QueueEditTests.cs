@@ -49,7 +49,7 @@ public sealed class QueueEditTests
     /// <summary>
     /// Clearing removes every item but the current one; a removal names the item at its position; a move down goes
     /// after the item at the target position and a move up before it, so the item ends there; a move in place sends
-    /// nothing
+    /// nothing; removing all sends no item
     /// </summary>
     [Fact]
     public async Task EditsNameTheItemsAtThePositionsAsync()
@@ -65,6 +65,7 @@ public sealed class QueueEditTests
         await zone.MoveInQueueAsync(0, 2, core.Token);
         await zone.MoveInQueueAsync(3, 1, core.Token);
         await zone.MoveInQueueAsync(2, 2, core.Token);
+        await zone.RemoveAllFromQueueAsync(core.Token);
         await core.Session.PingAsync(core.Token);
 
         AssertCalls(core.CallLog,
@@ -76,7 +77,8 @@ public sealed class QueueEditTests
             new ExpectedCall(ItemsQuery, "", true),
             new ExpectedCall(MoveItems, Hex(new WireWriter().Bytes(References(61)).Int32((int)InsertionPoint.After).UInt64(63)), true),
             new ExpectedCall(ItemsQuery, "", true),
-            new ExpectedCall(MoveItems, Hex(new WireWriter().Bytes(References(64)).Int32((int)InsertionPoint.Before).UInt64(62)), true));
+            new ExpectedCall(MoveItems, Hex(new WireWriter().Bytes(References(64)).Int32((int)InsertionPoint.Before).UInt64(62)), true),
+            new ExpectedCall(Queue + "RemoveAll()", "", false));
     }
 
     /// <summary>

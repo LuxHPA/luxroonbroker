@@ -154,7 +154,7 @@ Reply: **yes** waits for the reply; **no** sends without request id.
 | | `Endpoint` | `SetVolume(int)`, `IncrementVolume(int)`, `SetMute` | no |
 | | `Endpoint` | `SetVolumeDouble`, `IncrementVolumeDouble` | yes |
 | | `Queue` | `ItemsQuery`, `MoveItems` | yes |
-| | `Queue` | `PlayFromHere`, `RemoveItems` | no |
+| | `Queue` | `PlayFromHere`, `RemoveItems`, `RemoveAll` | no |
 | | `Transport` | `PlayTrack`, `PlayAlbum`, `PlayPerformer`, `PlayChannel`, `PlayPlaylist`, `PlaySwim`, `PlayAlbumQuery` | yes |
 | device | `SqueezeboxAudioDevice` | `SetDsdStrategy`, `SetMaxSampleRateMultiplier`, `SetDisableVolume`, `SetResyncDelay`, `SetUseFlacCompression` | no |
 | | `SqueezeboxAudioDevice` | `Enable` | no |
@@ -164,7 +164,8 @@ Reply: **yes** waits for the reply; **no** sends without request id.
 Playlist edits go out only for a playlist the Core marks writable, and only with items of that playlist. Queue edits
 go out only to the owned queue, and only with items its live query still lists right before sending; a position names
 the item at that place in the query. Clearing the queue removes with `RemoveItems` every item but the one at
-`CurrentItemIndex`, all of them without a current item, and goes out only while the current item is still the one read. The volume method
+`CurrentItemIndex`, all of them without a current item, and goes out only while the current item is still the one read.
+`RemoveAll` empties the owned queue, the current item too. The volume method
 and units follow the endpoint's volume control.
 
 ## The Squeezebox device

@@ -143,6 +143,22 @@ public sealed partial class RoonOwnedZone
     }
 
     /// <summary>
+    /// Removes every item of the owned queue, the current one too. The Core does not reply: the removal shows in the
+    /// pushed state of the queue, and a play sent after it on the same session reaches the Core after it.
+    /// </summary>
+    /// <param name="cancellationToken">Deadline for sending</param>
+    public async Task RemoveAllFromQueueAsync(CancellationToken cancellationToken)
+    {
+        Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
+        await this._session.CallAsync(queue.ObjectId!.Value, "Sooloos.Broker.Api.Queue::RemoveAll()", [], false, cancellationToken,
+            () =>
+            {
+                if (this._session.RequireOwnedQueue(this._mac).ObjectId != queue.ObjectId)
+                    throw new InvalidOperationException("The owned queue changed");
+            });
+    }
+
+    /// <summary>
     /// Removes the item at a position of the current owned queue, as the queue stands when the call is made. The Core
     /// does not reply: the removal shows in the pushed state of the queue.
     /// </summary>
