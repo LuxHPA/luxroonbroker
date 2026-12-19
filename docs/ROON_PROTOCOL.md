@@ -169,7 +169,7 @@ and units follow the endpoint's volume control.
 
 ## The Squeezebox device
 
-A LuxHPA player reaches Roon as a Squeezebox, identified by the MAC of its SlimProto `HELO`.
+A Lux player reaches Roon as a Squeezebox, identified by the MAC of its SlimProto `HELO`.
 
 `ResolveSqueezebox` finds the MAC in `Transport.SqueezeboxAudioDevices`, then its endpoint and zone; the zone is
 exclusive when it holds this endpoint alone. Two devices with one MAC are an error.

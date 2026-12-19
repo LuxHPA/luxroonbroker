@@ -1,10 +1,10 @@
 # LuxRoonBroker
 
-A client of the internal protocol of the Roon Core, part of [LuxHPA](https://luxhpa.github.io). LuxDSP uses it when
+A client of the internal protocol of the Roon Core, part of [Lux High Precision Audio](https://luxhpa.github.io). LuxDSP uses it when
 the music server is Roon: for the library, the queue, the transport and the volume of each player's zone, and to set
 up the Squeezebox device the player appears as.
 
-To download, install and use LuxHPA, see [luxhpa.github.io](https://luxhpa.github.io). What the library knows of the
+To download, install and use Lux, see [luxhpa.github.io](https://luxhpa.github.io). What the library knows of the
 Roon protocol is in [docs/ROON_PROTOCOL.md](docs/ROON_PROTOCOL.md).
 
 ## Build
