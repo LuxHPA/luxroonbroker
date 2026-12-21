@@ -1071,6 +1071,20 @@ public sealed partial class Library : RoonObject
 }
 
 /// <summary>
+/// OneBox_SimilarAlbums values from the internal broker API.
+/// </summary>
+public sealed partial class OneBoxSimilarAlbums : RoonObject
+{
+    internal OneBoxSimilarAlbums(RoonSession session, object value) : base(session, value) { }
+    internal override string WireName => "Sooloos.Broker.Api.OneBox_SimilarAlbums";
+
+    /// <summary>SimilarityType as supplied by the Core; null before the property is populated.</summary>
+    public string? SimilarityType => this.Read<string?>("SimilarityType");
+    /// <summary>Albums as supplied by the Core; null before the property is populated.</summary>
+    public IReadOnlyList<AlbumLite>? Albums => this.Read<IReadOnlyList<AlbumLite>?>("Albums");
+}
+
+/// <summary>
 /// PartialList values from the internal broker API.
 /// </summary>
 /// <typeparam name="T">The catalog type of the items</typeparam>
@@ -2529,6 +2543,7 @@ internal static class CatalogFactory
         if (type == typeof(HistoryQueryOrdering)) return "Sooloos.Broker.Api.HistoryQueryOrdering";
         if (type == typeof(Image)) return "Sooloos.Broker.Api.Image";
         if (type == typeof(Library)) return "Sooloos.Broker.Api.Library";
+        if (type == typeof(OneBoxSimilarAlbums)) return "Sooloos.Broker.Api.OneBox_SimilarAlbums";
         if (type == typeof(PartialList<AlbumLite>)) return "Sooloos.Broker.Api.PartialList<Sooloos.Broker.Api.AlbumLite>";
         if (type == typeof(PartialList<PerformerLite>)) return "Sooloos.Broker.Api.PartialList<Sooloos.Broker.Api.PerformerLite>";
         if (type == typeof(PartialList<Playlist>)) return "Sooloos.Broker.Api.PartialList<Sooloos.Broker.Api.Playlist>";
@@ -2592,6 +2607,7 @@ internal static class CatalogFactory
         if (type == typeof(HistoryQueryOrdering)) return new HistoryQueryOrdering(session, value);
         if (type == typeof(Image)) return new Image(session, value);
         if (type == typeof(Library)) return new Library(session, value);
+        if (type == typeof(OneBoxSimilarAlbums)) return new OneBoxSimilarAlbums(session, value);
         if (type == typeof(PartialList<AlbumLite>)) return new PartialList<AlbumLite>(session, value);
         if (type == typeof(PartialList<PerformerLite>)) return new PartialList<PerformerLite>(session, value);
         if (type == typeof(PartialList<Playlist>)) return new PartialList<Playlist>(session, value);

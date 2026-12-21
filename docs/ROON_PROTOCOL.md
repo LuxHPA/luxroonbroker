@@ -141,7 +141,7 @@ Reply: **yes** waits for the reply; **no** sends without request id.
 
 | Area | Target | Methods | Reply |
 |---|---|---|---|
-| library | `Library` | `GetAlbum`, `GetAlbumLite`, `GetTrackLite`, `GetPerformerLite`, `GetExtendedTrackInfo`, `GenreQuery`, `Virtual{Album,Track,Performer,History}Query` | yes |
+| library | `Library` | `GetAlbum`, `GetAlbumLite`, `GetTrackLite`, `GetPerformerLite`, `GetExtendedTrackInfo`, `GetOneBoxSimilarAlbums`, `GenreQuery`, `Virtual{Album,Track,Performer,History}Query` | yes |
 | | `Playlists`, `Playlist` | `GetPlaylist`, `GetItems` | yes |
 | | `Radio` | `ChannelQuery`, `GetChannel` | yes |
 | | `Qobuz`, `Tidal` | `GetPerformerMainAlbumLites`, `GetGenres` (Qobuz), the paged `PartialList` lists (`GetFavoriteAlbums`, `GetNewAlbums`, `GetTopAlbums`…) | yes |

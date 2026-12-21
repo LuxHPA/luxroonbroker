@@ -102,6 +102,20 @@ public sealed partial class Library
             "Sooloos.Broker.Api.Library::GetExtendedTrackInfo(System.Collections.Generic.IEnumerable<long>, Base.ResultCallback<System.Collections.Generic.IList<Sooloos.Broker.Api.ExtendedTrackInfo>>)",
             [new ArgumentValue(PropertyType.LengthPrefixed, trackIds, "System.Collections.Generic.IEnumerable<long>")], PropertyType.LengthPrefixed, cancellationToken);
 
+    /// <summary>
+    /// Gets the albums similar to an album for the explicit profile, as the album page of the Roon apps shows them:
+    /// albums of the library and of the streaming services, those of its own performers among them, in no order of
+    /// closeness. Dispose the returned graph after use.
+    /// </summary>
+    /// <param name="album">The album</param>
+    /// <param name="profileId">The profile the albums are found for</param>
+    /// <param name="cancellationToken">Deadline for the request</param>
+    /// <returns>The retained result</returns>
+    public Task<RoonResult<OneBoxSimilarAlbums>> GetOneBoxSimilarAlbumsAsync(AlbumLite album, byte[] profileId, CancellationToken cancellationToken) =>
+        this.Session!.InvokeAsync<OneBoxSimilarAlbums>(this,
+            "Sooloos.Broker.Api.Library::GetOneBoxSimilarAlbums(Sooloos.Broker.Api.AlbumLite, System.Sooid, Base.ResultCallback<Sooloos.Broker.Api.OneBox_SimilarAlbums>)",
+            [new ArgumentValue(PropertyType.Object, album, "Sooloos.Broker.Api.AlbumLite"), new ArgumentValue(PropertyType.Sooid, profileId, "System.Sooid")], PropertyType.Object, cancellationToken);
+
     /// <summary>Opens the live genre query for the explicit profile</summary>
     /// <param name="profileId">The profile the query reads for</param>
     /// <param name="criteria">The criteria of the query</param>
