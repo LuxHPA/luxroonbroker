@@ -1,15 +1,15 @@
 # LuxRoonBroker
 
-A client of the internal protocol of the Roon Core, part of [Lux High Precision Audio](https://luxhpa.github.io). LuxDSP uses it when
-the music server is Roon: for the library, the queue, the transport and the volume of each player's zone, and to set
-up the Squeezebox device the player appears as.
+A client for the Roon Core's internal protocol, part of [Lux High Precision Audio](https://luxhpa.github.io). When the
+music server is Roon, LuxDSP uses it to browse the library, to control the queue, playback and volume of each player's
+zone, and to set up the Squeezebox device that represents the player in Roon.
 
-To download, install and use Lux, see [luxhpa.github.io](https://luxhpa.github.io). What the library knows of the
-Roon protocol is in [docs/ROON_PROTOCOL.md](docs/ROON_PROTOCOL.md).
+For downloads and the user guide, see [luxhpa.github.io](https://luxhpa.github.io). The Roon protocol is documented in
+[docs/ROON_PROTOCOL.md](docs/ROON_PROTOCOL.md).
 
 ## Build
 
-The library stands alone and needs the .NET 10 SDK. LuxDSP references it by relative path, from a clone next to
+The build requires the .NET 10 SDK. LuxDSP references the library by relative path, so clone this repository next to
 `luxdsp`.
 
 ```sh
@@ -20,6 +20,6 @@ dotnet test luxroonbroker/LuxRoonBroker.slnx
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). The remoting codec derives from `roon-api-reverse-engineering` by Arthur
-Soares, under the MIT license; its notice is in
+GPL-3.0-or-later, see [LICENSE](LICENSE). The remoting codec is derived from `roon-api-reverse-engineering` by Arthur
+Soares, released under the MIT License. Its notice is in
 [LICENSE.roon-api-reverse-engineering](LICENSE.roon-api-reverse-engineering).
