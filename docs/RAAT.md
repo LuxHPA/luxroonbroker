@@ -97,4 +97,13 @@ the thread of its session busy; the other sessions go on.
 
 `native/luxraat.c` holds the Lua state and lets no Lua error reach managed code. `native/lua` holds the sources of
 Lua 5.3.6 as published, without the two command-line programs. The project of the application imports
-`native/LuxRaat.targets`, which compiles the library with the C compiler of the system and copies it to the output.
+`native/LuxRaat.targets`, which compiles the library for the runtime identifier of the build and copies it to the output.
+
+| Target | Compiler |
+|---|---|
+| The system and processor of the host | `cc` |
+| macOS, both processors | `cc` on any Mac |
+| Linux, the other processor | `aarch64-linux-gnu-gcc` or `x86_64-linux-gnu-gcc`, the cross compilers of Debian |
+| Windows | `cl` in the Visual Studio developer shell for that processor |
+
+Any other combination stops the build.

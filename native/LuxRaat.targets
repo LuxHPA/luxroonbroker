@@ -1,14 +1,35 @@
 <!-- SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it> -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Builds luxraat, the confined Lua state of the RAAT endpoint, with the C compiler of the host system and ships it
+<!-- Builds luxraat, the confined Lua state of the RAAT endpoint, for the runtime identifier of the build and ships it
      next to the assembly. Imported by the project that hosts a RaatEndpoint. -->
 <Project>
 
   <PropertyGroup>
-    <LuxRaatFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">luxraat.dll</LuxRaatFile>
-    <LuxRaatFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libluxraat.dylib</LuxRaatFile>
-    <LuxRaatFile Condition="'$(LuxRaatFile)' == ''">libluxraat.so</LuxRaatFile>
-    <LuxRaatOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'luxraat'))</LuxRaatOutput>
+    <LuxRaatHostSystem Condition="$([MSBuild]::IsOSPlatform('Windows'))">win</LuxRaatHostSystem>
+    <LuxRaatHostSystem Condition="$([MSBuild]::IsOSPlatform('OSX'))">osx</LuxRaatHostSystem>
+    <LuxRaatHostSystem Condition="$([MSBuild]::IsOSPlatform('FreeBSD'))">freebsd</LuxRaatHostSystem>
+    <LuxRaatHostSystem Condition="'$(LuxRaatHostSystem)' == ''">linux</LuxRaatHostSystem>
+    <LuxRaatHost>$(LuxRaatHostSystem)-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</LuxRaatHost>
+    <!-- The system and the processor of the library, without the version in freebsd.15-x64. A build without a runtime
+         identifier runs in the .NET of the host, which can be the one of another processor. -->
+    <LuxRaatTarget>$([System.Text.RegularExpressions.Regex]::Replace('$(RuntimeIdentifier)', '\.[0-9.]+-', '-'))</LuxRaatTarget>
+    <LuxRaatTarget Condition="'$(LuxRaatTarget)' == ''">$(LuxRaatHostSystem)-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</LuxRaatTarget>
+    <LuxRaatFile>libluxraat.so</LuxRaatFile>
+    <LuxRaatFile Condition="$(LuxRaatTarget.StartsWith('win-'))">luxraat.dll</LuxRaatFile>
+    <LuxRaatFile Condition="$(LuxRaatTarget.StartsWith('osx-'))">libluxraat.dylib</LuxRaatFile>
+    <LuxRaatOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'luxraat', '$(LuxRaatTarget)'))</LuxRaatOutput>
+  </PropertyGroup>
+
+  <!-- The compiler of this host for the target, empty when it has none. On macOS cc compiles for both processors, for
+       the oldest macOS of the .NET runtime instead of the one of the host. The cross compilers are those of Debian. cl
+       compiles for the processor of its developer shell. -->
+  <PropertyGroup>
+    <LuxRaatCompiler Condition="'$(LuxRaatTarget)' == '$(LuxRaatHost)' and '$(LuxRaatHostSystem)' != 'win'">cc</LuxRaatCompiler>
+    <LuxRaatCompiler Condition="'$(LuxRaatHostSystem)' == 'osx' and '$(LuxRaatTarget)' == 'osx-arm64'">cc -arch arm64 -mmacosx-version-min=12.0</LuxRaatCompiler>
+    <LuxRaatCompiler Condition="'$(LuxRaatHostSystem)' == 'osx' and '$(LuxRaatTarget)' == 'osx-x64'">cc -arch x86_64 -mmacosx-version-min=12.0</LuxRaatCompiler>
+    <LuxRaatCompiler Condition="'$(LuxRaatHost)' == 'linux-x64' and '$(LuxRaatTarget)' == 'linux-arm64'">aarch64-linux-gnu-gcc</LuxRaatCompiler>
+    <LuxRaatCompiler Condition="'$(LuxRaatHost)' == 'linux-arm64' and '$(LuxRaatTarget)' == 'linux-x64'">x86_64-linux-gnu-gcc</LuxRaatCompiler>
+    <LuxRaatCompiler Condition="'$(LuxRaatHostSystem)' == 'win' and '$(LuxRaatTarget)' == 'win-$(VSCMD_ARG_TGT_ARCH)'">cl</LuxRaatCompiler>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,12 +41,15 @@
 
   <Target Name="CompileLuxRaat" Inputs="@(LuxRaatSource);@(LuxRaatHeader);$(MSBuildThisFileFullPath)"
           Outputs="$(LuxRaatOutput)$(LuxRaatFile)">
+    <Error Condition="'$(LuxRaatCompiler)' == '' and '$(LuxRaatHostSystem)' == 'win'"
+           Text="luxraat for $(LuxRaatTarget) needs the developer shell of Visual Studio for that processor; the one of this build is for '$(VSCMD_ARG_TGT_ARCH)'." />
+    <Error Condition="'$(LuxRaatCompiler)' == ''" Text="luxraat for $(LuxRaatTarget) cannot be compiled on $(LuxRaatHost)." />
     <MakeDir Directories="$(LuxRaatOutput)" />
-    <!-- LUA_COMPAT_5_2 as in the makefile of Lua. cl runs in a developer shell of Visual Studio. -->
-    <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))" WorkingDirectory="$(LuxRaatOutput)"
+    <!-- LUA_COMPAT_5_2 as in the makefile of Lua -->
+    <Exec Condition="'$(LuxRaatCompiler)' == 'cl'" WorkingDirectory="$(LuxRaatOutput)"
           Command="cl /nologo /O2 /MT /LD /DLUA_COMPAT_5_2 /Fe:$(LuxRaatFile) @(LuxRaatSource->'&quot;%(FullPath)&quot;', ' ')" />
-    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))"
-          Command="cc -std=c99 -O2 -fPIC -shared -Wno-string-plus-int -fvisibility=hidden -DLUA_COMPAT_5_2 -o &quot;$(LuxRaatOutput)$(LuxRaatFile)&quot; @(LuxRaatSource->'&quot;%(FullPath)&quot;', ' ') -lm" />
+    <Exec Condition="'$(LuxRaatCompiler)' != 'cl'"
+          Command="$(LuxRaatCompiler) -std=c99 -O2 -fPIC -shared -Wno-string-plus-int -fvisibility=hidden -DLUA_COMPAT_5_2 -o &quot;$(LuxRaatOutput)$(LuxRaatFile)&quot; @(LuxRaatSource->'&quot;%(FullPath)&quot;', ' ') -lm" />
   </Target>
 
   <Target Name="BuildLuxRaat" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileLuxRaat">
