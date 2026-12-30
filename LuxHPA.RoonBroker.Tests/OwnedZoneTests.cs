@@ -14,9 +14,9 @@ public sealed class OwnedZoneTests
     #region Static fields
 
     /// <summary>
-    /// The MAC address of the owned device 10
+    /// The key of the owned device 10
     /// </summary>
-    private static readonly byte[] s_ownMac = Convert.FromHexString("021122334455");
+    private static readonly RoonDeviceKey s_ownKey = new RoonSqueezeboxKey(Convert.FromHexString("021122334455"));
 
     #endregion
 
@@ -29,7 +29,7 @@ public sealed class OwnedZoneTests
     public async Task ZoneCommandsReachTheOwnedZoneAndEndpointAsync()
     {
         await using TestCore core = await ConnectAsync(VolumeControlType.DigitalAttenuationDb, false);
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         Assert.Equal(30ul, zone.Current.ObjectId);
         Assert.Equal(30ul, zone.Zone.ObjectId);
         Assert.Equal(25ul, zone.Endpoint.ObjectId);
@@ -67,7 +67,7 @@ public sealed class OwnedZoneTests
     public async Task IntegralVolumeUsesTheIntegerMethodsAsync()
     {
         await using TestCore core = await ConnectAsync(VolumeControlType.DigitalAttenuationDb, false);
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         await zone.SetVolumeAsync(-20, core.Token);
         await zone.IncrementVolumeAsync(1, core.Token);
         await Assert.ThrowsAsync<ArgumentException>(() => zone.SetVolumeAsync(1.5, core.Token));
@@ -86,7 +86,7 @@ public sealed class OwnedZoneTests
     public async Task DoubleVolumeUsesTheDoubleMethodsAsync()
     {
         await using TestCore core = await ConnectAsync(VolumeControlType.DigitalAttenuationDb, true);
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         await zone.SetVolumeAsync(-20.5, core.Token);
         await zone.IncrementVolumeAsync(0.5, core.Token);
         await core.Session.PingAsync(core.Token);
@@ -105,7 +105,7 @@ public sealed class OwnedZoneTests
     public async Task IncrementalAndFixedVolumesRefuseWhatTheyLackAsync()
     {
         await using TestCore core = await ConnectAsync(VolumeControlType.Incremental, false);
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         await Assert.ThrowsAsync<NotSupportedException>(() => zone.SetVolumeAsync(1, core.Token));
         await zone.IncrementVolumeAsync(-1, core.Token);
         await core.PublishAsync(OwnedEndpoint(VolumeControlType.Fixed, false));
@@ -130,7 +130,7 @@ public sealed class OwnedZoneTests
         await using RoonResult<AlbumLite> album = await library.GetAlbumLiteAsync(8, core.Token);
         await using RoonResult<PerformerLite> performer = await library.GetPerformerLiteAsync(9, core.Token);
         int held = core.CallLog.Count;
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         await using (RoonResult<PlayFeedback> feedback = await zone.PlayTrackAsync(7, [1], new PlayParameters(), core.Token))
             Assert.Null(feedback.Value);
         await using (RoonResult<PlayFeedback> feedback = await zone.PlayAlbumAsync(8, [1], new PlayParameters(), true, false, core.Token))

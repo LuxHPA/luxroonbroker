@@ -14,9 +14,9 @@ public sealed class OwnershipTests
     #region Static fields
 
     /// <summary>
-    /// The MAC address of the device 10
+    /// The key of the device 10
     /// </summary>
-    private static readonly byte[] s_ownMac = Convert.FromHexString("021122334455");
+    private static readonly RoonDeviceKey s_ownKey = new RoonSqueezeboxKey(Convert.FromHexString("021122334455"));
 
     #endregion
 
@@ -29,7 +29,7 @@ public sealed class OwnershipTests
     public async Task UnknownMacSendsNothingAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55");
-        await AssertRefusedWithoutCallsAsync(core, Convert.FromHexString("029999999999"));
+        await AssertRefusedWithoutCallsAsync(core, new RoonSqueezeboxKey(Convert.FromHexString("029999999999")));
     }
 
     /// <summary>
@@ -42,7 +42,7 @@ public sealed class OwnershipTests
         await core.PublishAsync(
             TestCore.Push(20, 5, new WireWriter().Int32(1).ByteArray([20]).Int32(2).UInt64(31).Int32(3).String("aa").Int32(0)),
             TestCore.Push(41, 7, new WireWriter().Int32(2).UInt64(20).UInt64(21)));
-        await AssertRefusedWithoutCallsAsync(core, s_ownMac);
+        await AssertRefusedWithoutCallsAsync(core, s_ownKey);
     }
 
     #endregion
@@ -50,13 +50,13 @@ public sealed class OwnershipTests
     #region Private methods
 
     /// <summary>
-    /// Asserts that the commands of a MAC fail and send no call
+    /// Asserts that the commands of a key fail and send no call
     /// </summary>
     /// <param name="core">The fixture</param>
-    /// <param name="mac">The MAC of the device</param>
-    private static async Task AssertRefusedWithoutCallsAsync(TestCore core, byte[] mac)
+    /// <param name="key">The key of the device</param>
+    private static async Task AssertRefusedWithoutCallsAsync(TestCore core, RoonDeviceKey key)
     {
-        RoonOwnedZone zone = core.Session.OwnedZone(mac);
+        RoonOwnedZone zone = core.Session.OwnedZone(key);
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayAsync(core.Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.SetVolumeAsync(1, core.Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayTrackAsync(1, [1], new PlayParameters(), core.Token));

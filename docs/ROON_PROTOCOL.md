@@ -157,7 +157,7 @@ Reply: **yes** waits for the reply; **no** sends without request id.
 | | `Queue` | `PlayFromHere`, `RemoveItems`, `RemoveAll` | no |
 | | `Transport` | `PlayTrack`, `PlayAlbum`, `PlayPerformer`, `PlayChannel`, `PlayPlaylist`, `PlaySwim`, `PlayAlbumQuery` | yes |
 | device | `SqueezeboxAudioDevice` | `SetDsdStrategy`, `SetMaxSampleRateMultiplier`, `SetDisableVolume`, `SetResyncDelay`, `SetUseFlacCompression` | no |
-| | `SqueezeboxAudioDevice` | `Enable` | no |
+| | `SqueezeboxAudioDevice`, `RaatServerAudioDevice` | `Enable` | no |
 | | `Zone` | `SetName` | no |
 | | `AudioDeviceCommonConfig` | `GetConfigInfo`, `EditConfig` | yes |
 
@@ -168,19 +168,30 @@ the item at that place in the query. Clearing the queue removes with `RemoveItem
 `RemoveAll` empties the owned queue, the current item too. The volume method
 and units follow the endpoint's volume control.
 
-## The Squeezebox device
+## The device of a player
 
-A Lux player reaches Roon as a Squeezebox, identified by the MAC of its SlimProto `HELO`.
+A Lux player reaches Roon as a Squeezebox or as a device of a [RAAT endpoint](RAAT.md). A `RoonDeviceKey` names it by
+what the player tells the Core:
 
-`ResolveSqueezebox` finds the MAC in `Transport.SqueezeboxAudioDevices`, then its endpoint and zone; the zone is
-exclusive when it holds this endpoint alone. Two devices with one MAC are an error.
+| Key | List in `Transport` | Match |
+|---|---|---|
+| `RoonSqueezeboxKey` | `SqueezeboxAudioDevices` | `MacAddress` is the MAC of the SlimProto `HELO` |
+| `RoonRaatKey` | `RaatServers`, one for each endpoint, then its `Devices` | `RaatServer.MachineId` is the `machine_id` announced, `RaatServerAudioDevice.LocalUniqueId` the `device_id` |
 
-`EnableSqueezeboxWithDefaultsAsync` enables a disabled device; an enabled one is returned as it is. It sends no
+A disabled device is in its list with `IsEnabled` false and no `Endpoint`. The `GlobalUniqueId` of a RAAT device is the
+MD5 of `<unique_id>::<device_id>` as a GUID, and its `EndpointId` is `1701` followed by those bytes. A
+`RaatServerAudioDevice` leaves `RaatServers` when its endpoint disconnects.
+
+`ResolveDevice` finds the device, then its endpoint and zone; the zone is exclusive when it holds this endpoint alone.
+Two devices with one key are an error.
+
+`EnableDeviceWithDefaultsAsync` enables a disabled device; an enabled one is returned as it is. It sends no
 playback command.
 
-1. **Device defaults**, each only where the Core offers it among its choices: DSD as DoP, sample rate multiplier 4
-   (PCM to 192 kHz) when the device reaches 192 kHz, volume control on, resync delay 0, FLAC compression off. Each
-   setter has no reply; the library waits until the pushed state shows the value, then checks them all.
+1. **Device defaults**, for a Squeezebox alone, each only where the Core offers it among its choices: DSD as DoP,
+   sample rate multiplier 4 (PCM to 192 kHz) when the device reaches 192 kHz, volume control on, resync delay 0, FLAC
+   compression off. Each setter has no reply; the library waits until the pushed state shows the value, then checks
+   them all.
 2. **Enable.** The Core never completes the callback of `Enable`; the library waits for the endpoint and an exclusive
    zone in the pushed state.
 3. **Name.** An endpoint enabled without a name gets the caller's name, trimmed, through `Zone::SetName(string)`, as

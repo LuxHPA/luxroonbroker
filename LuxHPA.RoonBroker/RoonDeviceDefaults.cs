@@ -11,7 +11,7 @@ public sealed partial class RoonSession
     #region Fields
 
     /// <summary>
-    /// Serializes the enables of Squeezebox devices with their defaults
+    /// Serializes the enables of devices with their defaults
     /// </summary>
     private readonly SemaphoreSlim _deviceConfiguration = new SemaphoreSlim(1);
 
@@ -20,40 +20,39 @@ public sealed partial class RoonSession
     #region Public methods
 
     /// <summary>
-    /// Enables the Squeezebox matching the caller's known SlimProto MAC, with LuxDSP's initial
-    /// defaults, each where the Core offers it for the device: DoP v1.0, PCM up to 192 kHz, device
-    /// volume, zero resync delay, FLAC compression off, no MQA capability or Core decoder, and
-    /// downmix when required. The enabled device takes <paramref name="name"/> as the name of its zone, as the
-    /// enable in the Roon app asks for one, unless the Core gives its endpoint the name it already had. An already
-    /// enabled device is returned without reapplying defaults or naming it. This method sends no playback commands.
+    /// Enables the device of a player with LuxDSP's initial defaults, each where the Core offers it for the device: for
+    /// a Squeezebox DoP v1.0, PCM up to 192 kHz, device volume, zero resync delay and FLAC compression off; for every
+    /// device no MQA capability or Core decoder, and downmix when required. The enabled device takes
+    /// <paramref name="name"/> as the name of its zone, as the enable in the Roon app asks for one, unless the Core gives
+    /// its endpoint the name it already had. An already enabled device is returned without reapplying defaults or naming
+    /// it. This method sends no playback commands.
     /// </summary>
-    /// <param name="expectedMac">Six bytes derived from a registered LuxDSP player's identity</param>
+    /// <param name="key">The key of the player</param>
     /// <param name="name">The name of the zone of a device the Core enables without a name</param>
     /// <param name="cancellationToken">Deadline for configuration, verification, enable and naming</param>
     /// <returns>The enabled device's current endpoint and zone identity</returns>
     /// <exception cref="ArgumentException"><paramref name="name"/> is blank</exception>
-    public async Task<RoonSqueezeboxIdentity> EnableSqueezeboxWithDefaultsAsync(byte[] expectedMac, string name, CancellationToken cancellationToken)
+    public async Task<RoonDeviceIdentity> EnableDeviceWithDefaultsAsync(RoonDeviceKey key, string name, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(expectedMac);
+        ArgumentNullException.ThrowIfNull(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        byte[] mac = expectedMac.ToArray();
         await this._deviceConfiguration.WaitAsync(cancellationToken);
         try
         {
-            RoonSqueezeboxIdentity identity = this.ResolveSqueezebox(mac)
-                ?? throw new InvalidOperationException("The expected Squeezebox is not connected");
+            RoonDeviceIdentity identity = this.ResolveDevice(key)
+                ?? throw new InvalidOperationException("The expected device is not connected");
             if (identity.Enabled == true)
                 return identity;
-            this.RequireOwnedDevice(mac, true);
+            this.RequireOwnedDevice(key, true);
             if (identity.Enabled != false)
                 throw new InvalidOperationException("The device enable state has not arrived");
             if (identity.ZoneId != null && !identity.HasExclusiveZone)
                 throw new InvalidOperationException("The device belongs to a shared or unresolved zone");
 
-            SqueezeboxAudioDevice device = await this.ApplyDeviceDefaultsAsync(mac, cancellationToken);
-            identity = await this.EnableDeviceAsync(mac, device, cancellationToken);
-            await this.NameZoneAsync(mac, name.Trim(), cancellationToken);
-            await this.ApplyCommonDefaultsAsync(mac, cancellationToken);
+            AudioDevice device = await this.ApplyDeviceDefaultsAsync(key, cancellationToken);
+            identity = await this.EnableDeviceAsync(key, device, cancellationToken);
+            await this.NameZoneAsync(key, name.Trim(), cancellationToken);
+            await this.ApplyCommonDefaultsAsync(key, cancellationToken);
             return identity;
         }
         finally
@@ -68,15 +67,19 @@ public sealed partial class RoonSession
 
     /// <summary>
     /// Applies the defaults of the disabled device where the Core offers them: a setting the Core does not offer, or
-    /// one whose choices do not include the default, keeps the value the Core gives it
+    /// one whose choices do not include the default, keeps the value the Core gives it. The Core shows the settings of
+    /// its own only for a Squeezebox.
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="cancellationToken">Deadline for the settings</param>
     /// <returns>The device, once every offered default is verified</returns>
     /// <exception cref="InvalidDataException">An offered default changed before the verification</exception>
-    private async Task<SqueezeboxAudioDevice> ApplyDeviceDefaultsAsync(byte[] mac, CancellationToken cancellationToken)
+    private async Task<AudioDevice> ApplyDeviceDefaultsAsync(RoonDeviceKey key, CancellationToken cancellationToken)
     {
-        SqueezeboxAudioDevice device = this.RequireOwnedDevice(mac, true);
+        AudioDevice owned = this.RequireOwnedDevice(key, true);
+        if (owned is not SqueezeboxAudioDevice device)
+            return owned;
+
         DeviceDefault[] defaults =
         [
             new DeviceDefault(
@@ -98,10 +101,10 @@ public sealed partial class RoonSession
         foreach (DeviceDefault setting in defaults)
         {
             if (setting.Offered)
-                await this.SetDeviceDefaultAsync(mac, setting, cancellationToken);
+                await this.SetDeviceDefaultAsync(key, setting, cancellationToken);
         }
 
-        device = this.RequireOwnedDevice(mac, true);
+        device = (SqueezeboxAudioDevice)this.RequireOwnedDevice(key, true);
         foreach (DeviceDefault setting in defaults)
         {
             if (setting.Offered && !setting.IsApplied(device))
@@ -113,24 +116,24 @@ public sealed partial class RoonSession
     /// <summary>
     /// Sends one default of the device, unless it already holds, and waits until the pushed state shows it
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="setting">The default</param>
     /// <param name="cancellationToken">Deadline for the setting</param>
-    private async Task SetDeviceDefaultAsync(byte[] mac, DeviceDefault setting, CancellationToken cancellationToken)
+    private async Task SetDeviceDefaultAsync(RoonDeviceKey key, DeviceDefault setting, CancellationToken cancellationToken)
     {
-        SqueezeboxAudioDevice device = this.RequireOwnedDevice(mac, true);
+        SqueezeboxAudioDevice device = (SqueezeboxAudioDevice)this.RequireOwnedDevice(key, true);
         if (setting.IsApplied(device))
             return;
         byte[] bytes = await ValueCodec.ArgumentsAsync(this, [setting.Argument], cancellationToken);
         await this.CallAsync(device.ObjectId!.Value, "Sooloos.Broker.Api.SqueezeboxAudioDevice::" + setting.Method, bytes, false, cancellationToken, () =>
         {
-            if (this.RequireOwnedDevice(mac, true).ObjectId != device.ObjectId)
+            if (this.RequireOwnedDevice(key, true).ObjectId != device.ObjectId)
                 throw new InvalidOperationException("The device changed before configuration");
         });
         while (true)
         {
             long version = this.Version;
-            if (setting.IsApplied(this.RequireOwnedDevice(mac, true)))
+            if (setting.IsApplied((SqueezeboxAudioDevice)this.RequireOwnedDevice(key, true)))
                 return;
             await this.WaitForChangeAsync(version, cancellationToken);
         }
@@ -140,25 +143,25 @@ public sealed partial class RoonSession
     /// Enables the device and waits for its endpoint and zone. The installed Core never completes the callback of
     /// Enable, so the call is sent without a request id and the enabled endpoint is awaited in the pushed state.
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="device">The device with its verified defaults</param>
     /// <param name="cancellationToken">Deadline for the enable</param>
     /// <returns>The identity of the enabled device</returns>
     /// <exception cref="InvalidOperationException">The device changed, disconnected or has no exclusive zone</exception>
-    private async Task<RoonSqueezeboxIdentity> EnableDeviceAsync(byte[] mac, SqueezeboxAudioDevice device, CancellationToken cancellationToken)
+    private async Task<RoonDeviceIdentity> EnableDeviceAsync(RoonDeviceKey key, AudioDevice device, CancellationToken cancellationToken)
     {
         await this.CallAsync(device.ObjectId!.Value,
-            "Sooloos.Broker.Api.SqueezeboxAudioDevice::Enable(Base.ResultCallback<Sooloos.Broker.Api.Endpoint>)",
+            device.WireName + "::Enable(Base.ResultCallback<Sooloos.Broker.Api.Endpoint>)",
             [], false, cancellationToken, () =>
             {
-                if (this.RequireOwnedDevice(mac, true).ObjectId != device.ObjectId)
+                if (this.RequireOwnedDevice(key, true).ObjectId != device.ObjectId)
                     throw new InvalidOperationException("The device changed before enable");
             });
         while (true)
         {
             long version = this.Version;
-            RoonSqueezeboxIdentity identity = this.ResolveSqueezebox(mac)
-                ?? throw new InvalidOperationException("The Squeezebox disconnected during enable");
+            RoonDeviceIdentity identity = this.ResolveDevice(key)
+                ?? throw new InvalidOperationException("The device disconnected during enable");
             bool resolved = identity.EndpointId != null && identity.EndpointId.Length > 0 && identity.ZoneId != null && identity.ZoneId.Length > 0;
             if (identity.Enabled == true && resolved)
             {
@@ -175,13 +178,13 @@ public sealed partial class RoonSession
     /// the endpoint and keeps it for the device, also across a disable. Zone::SetName has no reply, so the name is
     /// awaited in the pushed state. An endpoint the Core enabled with a name keeps it.
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="name">The name, without surrounding spaces, as the Core stores it</param>
     /// <param name="cancellationToken">Deadline for the naming</param>
     /// <exception cref="InvalidOperationException">The device changed zone before the naming</exception>
-    private async Task NameZoneAsync(byte[] mac, string name, CancellationToken cancellationToken)
+    private async Task NameZoneAsync(RoonDeviceKey key, string name, CancellationToken cancellationToken)
     {
-        Endpoint endpoint = this.RequireOwnedDevice(mac, false).Endpoint!;
+        Endpoint endpoint = this.RequireOwnedDevice(key, false).Endpoint!;
         if (!string.IsNullOrWhiteSpace(endpoint.Name))
             return;
 
@@ -189,13 +192,13 @@ public sealed partial class RoonSession
         byte[] arguments = await ValueCodec.ArgumentsAsync(this, [new ArgumentValue(PropertyType.String, name, "string")], cancellationToken);
         await this.CallAsync(zone.ObjectId!.Value, "Sooloos.Broker.Api.Zone::SetName(string)", arguments, false, cancellationToken, () =>
         {
-            if (this.RequireOwnedDevice(mac, false).Endpoint!.Zone!.ObjectId != zone.ObjectId)
+            if (this.RequireOwnedDevice(key, false).Endpoint!.Zone!.ObjectId != zone.ObjectId)
                 throw new InvalidOperationException("The device changed zone before naming");
         });
         while (true)
         {
             long version = this.Version;
-            if (this.RequireOwnedDevice(mac, false).Endpoint!.Name == name)
+            if (this.RequireOwnedDevice(key, false).Endpoint!.Name == name)
                 return;
             await this.WaitForChangeAsync(version, cancellationToken);
         }
@@ -206,12 +209,12 @@ public sealed partial class RoonSession
     /// them. The installed Core takes the common configuration only of an enabled device: for a disabled one it offers
     /// no output mixing choices and never answers EditConfig.
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="cancellationToken">Deadline for the configuration</param>
     /// <exception cref="InvalidDataException">The Core did not apply an offered default</exception>
-    private async Task ApplyCommonDefaultsAsync(byte[] mac, CancellationToken cancellationToken)
+    private async Task ApplyCommonDefaultsAsync(RoonDeviceKey key, CancellationToken cancellationToken)
     {
-        AudioDeviceCommonConfig? config = this.RequireOwnedDevice(mac, true).CommonConfig;
+        AudioDeviceCommonConfig? config = this.RequireOwnedDevice(key, true).CommonConfig;
         if (config == null)
             return;
 
@@ -239,17 +242,17 @@ public sealed partial class RoonSession
         }
         if (edit.Values.Count > 0)
         {
-            this.CheckDeviceConfigOwner(mac, config);
+            this.CheckDeviceConfigOwner(key, config);
             byte[] arguments = await ValueCodec.ArgumentsAsync(this,
                 [new ArgumentValue(PropertyType.Object, edit, "Sooloos.Broker.Api.AudioDeviceCommonConfigEdit")], cancellationToken);
             byte[] reply = await this.CallAsync(config.ObjectId!.Value,
                 "Sooloos.Broker.Api.AudioDeviceCommonConfig::EditConfig(Sooloos.Broker.Api.AudioDeviceCommonConfigEdit, Base.ResultCallback)",
-                arguments, true, cancellationToken, () => this.CheckDeviceConfigOwner(mac, config));
+                arguments, true, cancellationToken, () => this.CheckDeviceConfigOwner(key, config));
             if (reply.Length != 0)
                 throw new InvalidDataException("Unexpected device configuration reply");
         }
 
-        this.CheckDeviceConfigOwner(mac, config);
+        this.CheckDeviceConfigOwner(key, config);
         await using RoonResult<AudioDeviceCommonConfigInfo> verified = await this.ReadDeviceConfigAsync(config, cancellationToken);
         AudioDeviceCommonConfigInfo applied = verified.Value
             ?? throw new InvalidDataException("The Core returned no device configuration");
@@ -263,12 +266,12 @@ public sealed partial class RoonSession
     /// <summary>
     /// Checks that the device still has the common configuration being edited
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="config">The common configuration</param>
     /// <exception cref="InvalidOperationException">The device has another configuration</exception>
-    private void CheckDeviceConfigOwner(byte[] mac, AudioDeviceCommonConfig config)
+    private void CheckDeviceConfigOwner(RoonDeviceKey key, AudioDeviceCommonConfig config)
     {
-        if (this.RequireOwnedDevice(mac, true).CommonConfig?.ObjectId != config.ObjectId)
+        if (this.RequireOwnedDevice(key, true).CommonConfig?.ObjectId != config.ObjectId)
             throw new InvalidOperationException("The device configuration identity changed");
     }
 

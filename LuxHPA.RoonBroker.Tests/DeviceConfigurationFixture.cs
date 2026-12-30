@@ -8,12 +8,14 @@ namespace LuxHPA.RoonBroker.Tests;
 internal sealed partial class TestCore
 {
     /// <summary>
-    /// The Squeezebox device 10 with its settings and the common configuration 60, as the installed Core serves them
+    /// The device 10 with its settings and the common configuration 60, as the installed Core serves them: a Squeezebox,
+    /// or a device of a RAAT endpoint, which has no settings of its own
     /// </summary>
     /// <param name="mac">The MAC address of the device, as the Core writes it</param>
     /// <param name="enabled">Whether the device starts enabled</param>
     /// <param name="supportsDop">Whether the device offers DoP among its DSD strategies</param>
-    internal sealed class DeviceConfigurationFixture(string mac, bool enabled, bool supportsDop)
+    /// <param name="raat">Whether the device is one of a RAAT endpoint</param>
+    internal sealed class DeviceConfigurationFixture(string mac, bool enabled, bool supportsDop, bool raat)
     {
         #region Internal methods
 
@@ -23,8 +25,34 @@ internal sealed partial class TestCore
         /// <returns>The frames that replace the device of the initial state</returns>
         internal Frame[] InitialFrames()
         {
+            Frame[] common =
+            [
+                Define(20, "AudioDeviceCommonConfig"),
+                Define(22, "ExternalVolumeControl"),
+                this.DeviceFrame() with { Header = 3 },
+                Push(60, 20, new WireWriter().Int32(0)) with { Header = 3 },
+                Push(70, 22, new WireWriter().Int32(0)) with { Header = 3 },
+            ];
+            if (raat)
+            {
+                return
+                [
+                    .. common,
+                    Define(23, "DataList<Sooloos.Broker.Api.RaatServer>"),
+                    Define(24, "RaatServer", new MemberDefinition("MachineId", 3), new MemberDefinition("Devices", 23)),
+                    Define(25, "DataList<Sooloos.Broker.Api.RaatServerAudioDevice>"),
+                    Define(26, "RaatServerAudioDevice", new MemberDefinition("LocalUniqueId", 20), new MemberDefinition("IsEnabled", 2),
+                        new MemberDefinition("Endpoint", 23), new MemberDefinition("Name", 20), new MemberDefinition("CommonConfig", 23)),
+                    Push(6, 2, new WireWriter().Int32(1).UInt64(7).Int32(2).UInt64(8).Int32(3).UInt64(9).Int32(4).UInt64(80).Int32(0)) with { Header = 3 },
+                    Push(7, 3, new WireWriter().Int32(1).UInt64(11)) with { Header = 3 },
+                    Push(80, 23, new WireWriter().Int32(1).UInt64(81)) with { Header = 3 },
+                    Push(81, 24, new WireWriter().Int32(1).Guid(RaatKey.MachineId).Int32(2).UInt64(82).Int32(0)) with { Header = 3 },
+                    Push(82, 25, new WireWriter().Int32(1).UInt64(10)) with { Header = 3 },
+                ];
+            }
             return
             [
+                .. common,
                 Define(4, "SqueezeboxAudioDevice", new MemberDefinition("MacAddress", 20), new MemberDefinition("IsEnabled", 2),
                     new MemberDefinition("Endpoint", 23), new MemberDefinition("Name", 20), new MemberDefinition("MaxSampleRate", 0),
                     new MemberDefinition("SupportsDsdStrategy", 2), new MemberDefinition("SupportedDsdStrategies", 24),
@@ -33,11 +61,6 @@ internal sealed partial class TestCore
                     new MemberDefinition("DisableVolume", 2), new MemberDefinition("SupportsResyncDelay", 2),
                     new MemberDefinition("ResyncDelay", 5), new MemberDefinition("SupportsUseFlacCompression", 2),
                     new MemberDefinition("UseFlacCompression", 2), new MemberDefinition("CommonConfig", 23)),
-                Define(20, "AudioDeviceCommonConfig"),
-                Define(22, "ExternalVolumeControl"),
-                this.DeviceFrame() with { Header = 3 },
-                Push(60, 20, new WireWriter().Int32(0)) with { Header = 3 },
-                Push(70, 22, new WireWriter().Int32(0)) with { Header = 3 },
             ];
         }
 
@@ -100,7 +123,7 @@ internal sealed partial class TestCore
                 // The defaults of the device come before the enable, those of its common configuration after it; the
                 // defaults the Core does not offer keep the values the fixture starts with
                 int expectedStrategy = supportsDop ? 2 : 0;
-                this.DefaultsVerifiedAtEnable = this.DsdStrategy == expectedStrategy && this.Multiplier == 4 && !this.DisableVolume
+                this.DefaultsVerifiedAtEnable = raat || this.DsdStrategy == expectedStrategy && this.Multiplier == 4 && !this.DisableVolume
                     && this.ResyncDelay == 0d && !this.Flac;
                 Assert.True(this.DefaultsVerifiedAtEnable);
                 this.Enabled = true;
@@ -138,9 +161,11 @@ internal sealed partial class TestCore
         /// <returns>The UPDATEOBJ frame of the device</returns>
         private Frame DeviceFrame()
         {
-            WireWriter writer = new WireWriter().Int32(1).String(mac);
+            WireWriter writer = new WireWriter().Int32(1).String(raat ? RaatKey.DeviceId.ToString() : mac);
             if (this.Enabled)
                 writer.Int32(2).Boolean(true).Int32(3).UInt64(20);
+            if (raat)
+                return Push(10, 26, writer.Int32(4).String("aa").Int32(5).UInt64(60).Int32(0));
             byte[] strategies;
             if (supportsDop)
                 strategies = new byte[] { 3, 0, 2, 1 };

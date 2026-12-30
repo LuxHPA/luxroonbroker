@@ -38,9 +38,9 @@ public sealed class QueueEditTests
     #region Static fields
 
     /// <summary>
-    /// The MAC address of the owned device 10
+    /// The key of the owned device 10
     /// </summary>
-    private static readonly byte[] s_ownMac = Convert.FromHexString("021122334455");
+    private static readonly RoonDeviceKey s_ownKey = new RoonSqueezeboxKey(Convert.FromHexString("021122334455"));
 
     #endregion
 
@@ -55,7 +55,7 @@ public sealed class QueueEditTests
     public async Task EditsNameTheItemsAtThePositionsAsync()
     {
         await using TestCore core = await ConnectAsync(1);
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         // Held until the end: releasing a query collects the fixture items no root reaches
         await using RoonQuery<TransportItem> held = await zone.OpenQueueAsync(core.Token);
         Assert.Equal([1L, 2L, 3L, 4L], held.Items.Select(item => item.TransportItemId!.Value));
@@ -89,9 +89,9 @@ public sealed class QueueEditTests
     public async Task ClearingKeepsTheCurrentItemAsync()
     {
         await using TestCore last = await ConnectAsync(3);
-        await using (RoonQuery<TransportItem> held = await last.Session.OwnedZone(s_ownMac).OpenQueueAsync(last.Token))
+        await using (RoonQuery<TransportItem> held = await last.Session.OwnedZone(s_ownKey).OpenQueueAsync(last.Token))
         {
-            await last.Session.OwnedZone(s_ownMac).RemoveOthersFromQueueAsync(last.Token);
+            await last.Session.OwnedZone(s_ownKey).RemoveOthersFromQueueAsync(last.Token);
             await last.Session.PingAsync(last.Token);
         }
         AssertCalls(last.CallLog,
@@ -100,9 +100,9 @@ public sealed class QueueEditTests
             new ExpectedCall(RemoveItems, Hex(new WireWriter().Bytes(References(61, 62, 63))), false));
 
         await using TestCore none = await ConnectAsync(null);
-        await using (RoonQuery<TransportItem> held = await none.Session.OwnedZone(s_ownMac).OpenQueueAsync(none.Token))
+        await using (RoonQuery<TransportItem> held = await none.Session.OwnedZone(s_ownKey).OpenQueueAsync(none.Token))
         {
-            await none.Session.OwnedZone(s_ownMac).RemoveOthersFromQueueAsync(none.Token);
+            await none.Session.OwnedZone(s_ownKey).RemoveOthersFromQueueAsync(none.Token);
             await none.Session.PingAsync(none.Token);
         }
         AssertCalls(none.CallLog,
@@ -118,7 +118,7 @@ public sealed class QueueEditTests
     public async Task PositionOutsideTheQueueSendsNoEditAsync()
     {
         await using TestCore core = await ConnectAsync(1);
-        RoonOwnedZone zone = core.Session.OwnedZone(s_ownMac);
+        RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
         await using RoonQuery<TransportItem> held = await zone.OpenQueueAsync(core.Token);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.RemoveFromQueueAsync(4, core.Token));

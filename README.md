@@ -2,8 +2,8 @@
 
 A client for the Roon Core's internal protocol, part of [Lux High Precision Audio](https://luxhpa.github.io). When the
 music server is Roon, LuxDSP uses it to browse the library, to control the queue, playback and volume of each player's
-zone, and to set up the Squeezebox device that represents the player in Roon. It also contains a RAAT endpoint, which
-shows the players of an application to the Core as audio devices.
+zone, and to set up the Squeezebox or RAAT device that represents the player in Roon. It also contains a RAAT endpoint,
+which shows the players of an application to the Core as audio devices.
 
 For downloads and the user guide, see [luxhpa.github.io](https://luxhpa.github.io). The Roon protocol is documented in
 [docs/ROON_PROTOCOL.md](docs/ROON_PROTOCOL.md), the endpoint in [docs/RAAT.md](docs/RAAT.md).

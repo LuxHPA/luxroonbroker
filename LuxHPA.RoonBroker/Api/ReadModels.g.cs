@@ -1766,9 +1766,35 @@ public sealed partial class SearchParameters : RoonStruct
 }
 
 /// <summary>
+/// RaatServer values from the internal broker API.
+/// </summary>
+public sealed partial class RaatServer : RoonObject
+{
+    internal RaatServer(RoonSession session, object value) : base(session, value) { }
+    internal override string WireName => "Sooloos.Broker.Api.RaatServer";
+
+    /// <summary>MachineId as supplied by the Core; null before the property is populated.</summary>
+    public System.Guid? MachineId => this.Read<System.Guid?>("MachineId");
+    /// <summary>Devices as supplied by the Core; null before the property is populated.</summary>
+    public IReadOnlyList<RaatServerAudioDevice>? Devices => this.Read<IReadOnlyList<RaatServerAudioDevice>?>("Devices");
+}
+
+/// <summary>
+/// RaatServerAudioDevice values from the internal broker API.
+/// </summary>
+public sealed partial class RaatServerAudioDevice : AudioDevice
+{
+    internal RaatServerAudioDevice(RoonSession session, object value) : base(session, value) { }
+    internal override string WireName => "Sooloos.Broker.Api.RaatServerAudioDevice";
+
+    /// <summary>LocalUniqueId as supplied by the Core; null before the property is populated.</summary>
+    public string? LocalUniqueId => this.Read<string?>("LocalUniqueId");
+}
+
+/// <summary>
 /// SqueezeboxAudioDevice values from the internal broker API.
 /// </summary>
-public sealed partial class SqueezeboxAudioDevice : RoonObject
+public sealed partial class SqueezeboxAudioDevice : AudioDevice
 {
     internal SqueezeboxAudioDevice(RoonSession session, object value) : base(session, value) { }
     internal override string WireName => "Sooloos.Broker.Api.SqueezeboxAudioDevice";
@@ -1781,12 +1807,6 @@ public sealed partial class SqueezeboxAudioDevice : RoonObject
     public string? MacAddress => this.Read<string?>("MacAddress");
     /// <summary>IPAddress as supplied by the Core; null before the property is populated.</summary>
     public string? IPAddress => this.Read<string?>("IPAddress");
-    /// <summary>IsEnabled as supplied by the Core; null before the property is populated.</summary>
-    public bool? IsEnabled => this.Read<bool?>("IsEnabled");
-    /// <summary>Endpoint as supplied by the Core; null before the property is populated.</summary>
-    public Endpoint? Endpoint => this.Read<Endpoint?>("Endpoint");
-    /// <summary>Name as supplied by the Core; null before the property is populated.</summary>
-    public string? Name => this.Read<string?>("Name");
     /// <summary>MaxSampleRate as supplied by the Core; null before the property is populated.</summary>
     public int? MaxSampleRate => this.Read<int?>("MaxSampleRate");
     /// <summary>SupportsDsdStrategy as supplied by the Core; null before the property is populated.</summary>
@@ -1809,8 +1829,6 @@ public sealed partial class SqueezeboxAudioDevice : RoonObject
     public bool? SupportsUseFlacCompression => this.Read<bool?>("SupportsUseFlacCompression");
     /// <summary>UseFlacCompression as supplied by the Core; null before the property is populated.</summary>
     public bool? UseFlacCompression => this.Read<bool?>("UseFlacCompression");
-    /// <summary>CommonConfig as supplied by the Core; null before the property is populated.</summary>
-    public AudioDeviceCommonConfig? CommonConfig => this.Read<AudioDeviceCommonConfig?>("CommonConfig");
 }
 
 /// <summary>
@@ -2385,6 +2403,8 @@ public sealed partial class Transport : RoonObject
     public IReadOnlyList<Zone>? Zones => this.Read<IReadOnlyList<Zone>?>("Zones");
     /// <summary>Endpoints as supplied by the Core; null before the property is populated.</summary>
     public IReadOnlyList<Endpoint>? Endpoints => this.Read<IReadOnlyList<Endpoint>?>("Endpoints");
+    /// <summary>RaatServers as supplied by the Core; null before the property is populated.</summary>
+    public IReadOnlyList<RaatServer>? RaatServers => this.Read<IReadOnlyList<RaatServer>?>("RaatServers");
     /// <summary>SqueezeboxAudioDevices as supplied by the Core; null before the property is populated.</summary>
     public IReadOnlyList<SqueezeboxAudioDevice>? SqueezeboxAudioDevices => this.Read<IReadOnlyList<SqueezeboxAudioDevice>?>("SqueezeboxAudioDevices");
 }
@@ -2566,6 +2586,8 @@ internal static class CatalogFactory
         if (type == typeof(Queue)) return "Sooloos.Broker.Api.Queue";
         if (type == typeof(Radio)) return "Sooloos.Broker.Api.Radio";
         if (type == typeof(SearchParameters)) return "Sooloos.Broker.Api.SearchParameters";
+        if (type == typeof(RaatServer)) return "Sooloos.Broker.Api.RaatServer";
+        if (type == typeof(RaatServerAudioDevice)) return "Sooloos.Broker.Api.RaatServerAudioDevice";
         if (type == typeof(SqueezeboxAudioDevice)) return "Sooloos.Broker.Api.SqueezeboxAudioDevice";
         if (type == typeof(SwimParameters)) return "Sooloos.Broker.Api.SwimParameters";
         if (type == typeof(Tidal)) return "Sooloos.Broker.Api.Tidal";
@@ -2630,6 +2652,8 @@ internal static class CatalogFactory
         if (type == typeof(Queue)) return new Queue(session, value);
         if (type == typeof(Radio)) return new Radio(session, value);
         if (type == typeof(SearchParameters)) return new SearchParameters(session, value);
+        if (type == typeof(RaatServer)) return new RaatServer(session, value);
+        if (type == typeof(RaatServerAudioDevice)) return new RaatServerAudioDevice(session, value);
         if (type == typeof(SqueezeboxAudioDevice)) return new SqueezeboxAudioDevice(session, value);
         if (type == typeof(SwimParameters)) return new SwimParameters(session, value);
         if (type == typeof(Tidal)) return new Tidal(session, value);

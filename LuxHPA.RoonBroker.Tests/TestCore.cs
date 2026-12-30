@@ -110,8 +110,9 @@ internal sealed partial class TestCore : IAsyncDisposable
     /// <param name="configuration">Whether the device carries the settings of <see cref="DeviceConfigurationFixture"/></param>
     /// <param name="enabled">Whether the configured device starts enabled</param>
     /// <param name="supportsDop">Whether the configured device offers DoP among its DSD strategies</param>
+    /// <param name="raat">Whether the configured device is <see cref="RaatKey"/> of a RAAT endpoint, and no Squeezebox</param>
     /// <returns>The fixture with its connected session</returns>
-    internal static async Task<TestCore> ConnectAsync(string ownMac, bool configuration = false, bool enabled = false, bool supportsDop = true)
+    internal static async Task<TestCore> ConnectAsync(string ownMac, bool configuration = false, bool enabled = false, bool supportsDop = true, bool raat = false)
     {
         using TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -120,7 +121,7 @@ internal sealed partial class TestCore : IAsyncDisposable
         TcpClient server = await listener.AcceptTcpClientAsync();
         TestCore core = new TestCore(client, server);
         if (configuration)
-            core.Configuration = new DeviceConfigurationFixture(ownMac, enabled, supportsDop);
+            core.Configuration = new DeviceConfigurationFixture(ownMac, enabled, supportsDop, raat);
         Task initialize = core.InitializeAsync(ownMac);
         try
         {
@@ -258,31 +259,25 @@ internal sealed partial class TestCore : IAsyncDisposable
         Frame[] initial = InitialState(ownMac);
         if (this.Configuration != null)
         {
-            // The configured device replaces the definition of type 4 and the object 10; definitions go first
-            List<Frame> definitions = new List<Frame>();
-            List<Frame> objects = new List<Frame>();
-            foreach (Frame frame in initial)
-            {
-                WireReader reader = new WireReader(frame.Body);
-                if (frame.Command == 7)
-                {
-                    if (reader.UInt32() != 4)
-                        definitions.Add(frame);
-                }
-                else if (frame.Command != 3 || reader.UInt64() != 10)
-                    objects.Add(frame);
-            }
-            foreach (Frame frame in this.Configuration.InitialFrames())
-            {
-                if (frame.Command == 7)
-                    definitions.Add(frame);
-                else
-                    objects.Add(frame);
-            }
-            initial = [.. definitions, .. objects];
+            // The frames of the configured device replace the ones of the same type or object; definitions go first
+            Frame[] configured = this.Configuration.InitialFrames();
+            HashSet<(bool, ulong)> replaced = [.. configured.Select(TargetOf)];
+            Frame[] frames = [.. initial.Where(frame => !replaced.Contains(TargetOf(frame))), .. configured];
+            initial = [.. frames.Where(frame => frame.Command == 7), .. frames.Where(frame => frame.Command != 7)];
         }
         await this.PublishAsync(initial);
         await this.SendAsync(new Frame(0xc0, root.RequestId, new WireWriter().String("Success").UInt64(5).ToArray()));
+    }
+
+    /// <summary>
+    /// What a frame of the initial state describes
+    /// </summary>
+    /// <param name="frame">The frame</param>
+    /// <returns>Whether it is a type, and the id of the type or of the object</returns>
+    private static (bool IsType, ulong Id) TargetOf(Frame frame)
+    {
+        WireReader reader = new WireReader(frame.Body);
+        return frame.Command == 7 ? (true, reader.UInt32()) : (false, reader.UInt64());
     }
 
     /// <summary>
@@ -401,7 +396,7 @@ internal sealed partial class TestCore : IAsyncDisposable
         Frame[] definitions =
         [
             Define(1, "Broker", new MemberDefinition("Transport", 23), new MemberDefinition("Library", 23)),
-            Define(2, "Transport", new MemberDefinition("SqueezeboxAudioDevices", 23), new MemberDefinition("Endpoints", 23), new MemberDefinition("Zones", 23)),
+            Define(2, "Transport", new MemberDefinition("SqueezeboxAudioDevices", 23), new MemberDefinition("Endpoints", 23), new MemberDefinition("Zones", 23), new MemberDefinition("RaatServers", 23)),
             Define(3, "DataList<Sooloos.Broker.Api.SqueezeboxAudioDevice>"),
             Define(4, "SqueezeboxAudioDevice", new MemberDefinition("MacAddress", 20), new MemberDefinition("IsEnabled", 2), new MemberDefinition("Endpoint", 23), new MemberDefinition("Name", 20)),
             Define(5, "Endpoint", new MemberDefinition("EndpointId", 4), new MemberDefinition("Zone", 23), new MemberDefinition("Name", 20), new MemberDefinition("Device", 23)),
@@ -437,6 +432,11 @@ internal sealed partial class TestCore : IAsyncDisposable
     #endregion
 
     #region Properties
+
+    /// <summary>
+    /// The key of the configured device when it is one of a RAAT endpoint
+    /// </summary>
+    internal static RoonRaatKey RaatKey { get; } = new RoonRaatKey(Guid.Parse("7a4c1f52-3f0e-4a6b-8f64-1f1f0c7e2d11"), Guid.Parse("00000000-0000-0000-0000-021122334455"));
 
     /// <summary>
     /// The session connected to the fixture

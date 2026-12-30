@@ -4,16 +4,16 @@
 namespace LuxHPA.RoonBroker.Tests;
 
 /// <summary>
-/// The enable of a Squeezebox device with the defaults of LuxDSP
+/// The enable of a device with the defaults of LuxDSP
 /// </summary>
 public sealed class DeviceDefaultsTests
 {
     #region Static fields
 
     /// <summary>
-    /// The MAC address of the device 10
+    /// The key of the device 10
     /// </summary>
-    private static readonly byte[] s_ownMac = Convert.FromHexString("021122334455");
+    private static readonly RoonDeviceKey s_ownKey = new RoonSqueezeboxKey(Convert.FromHexString("021122334455"));
 
     #endregion
 
@@ -26,7 +26,7 @@ public sealed class DeviceDefaultsTests
     public async Task AppliesExactlyTheScreenshotDefaultsAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true);
-        RoonSqueezeboxIdentity identity = await core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", core.Token);
+        RoonDeviceIdentity identity = await core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", core.Token);
         Assert.True(identity.Enabled);
         Assert.True(identity.HasExclusiveZone);
         TestCore.DeviceConfigurationFixture state = core.Configuration!;
@@ -49,15 +49,37 @@ public sealed class DeviceDefaultsTests
     }
 
     /// <summary>
+    /// The device of a RAAT endpoint is enabled without settings of its own, named and configured like a Squeezebox, and
+    /// its zone takes the commands of its key alone
+    /// </summary>
+    [Fact]
+    public async Task RaatDeviceIsEnabledNamedAndOwnedAsync()
+    {
+        await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true, raat: true);
+        Assert.Null(core.Session.ResolveDevice(s_ownKey));
+        Assert.Null(core.Session.ResolveDevice(TestCore.RaatKey with { MachineId = Guid.NewGuid() }));
+        RoonDeviceIdentity identity = await core.Session.EnableDeviceWithDefaultsAsync(TestCore.RaatKey, "Studio", core.Token);
+        Assert.Equal(10ul, identity.DeviceObjectId);
+        Assert.True(identity.HasExclusiveZone);
+        Assert.Equal("downmix_only", core.Configuration!.Mixing);
+        Assert.Equal("Studio", core.Configuration.EndpointName);
+        Assert.Equal("Sooloos.Broker.Api.RaatServerAudioDevice::Enable(Base.ResultCallback<Sooloos.Broker.Api.Endpoint>)",
+            Assert.Single(core.CallLog, call => call.Target == 10).Signature);
+        await core.Session.OwnedZone(TestCore.RaatKey).PlayAsync(core.Token);
+        await core.Session.PingAsync(core.Token);
+        Assert.Equal((30ul, "Sooloos.Broker.Api.Zone::Play()"), (core.CallLog.Last().Target, core.CallLog.Last().Signature));
+    }
+
+    /// <summary>
     /// The device enabled without a name takes the name, without surrounding spaces, as the name of its zone
     /// </summary>
     [Fact]
     public async Task EnableNamesTheZoneOfAnUnnamedDeviceAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true);
-        await core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, " Studio ", core.Token);
+        await core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, " Studio ", core.Token);
         Assert.Equal("Studio", core.Configuration!.EndpointName);
-        Assert.Equal("Studio", core.Session.OwnedZone(s_ownMac).Endpoint.Name);
+        Assert.Equal("Studio", core.Session.OwnedZone(s_ownKey).Endpoint.Name);
         Assert.Single(core.CallLog, call => call.Target == 30 && call.Signature == "Sooloos.Broker.Api.Zone::SetName(string)" && !call.ExpectsResponse);
     }
 
@@ -69,7 +91,7 @@ public sealed class DeviceDefaultsTests
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true);
         core.Configuration!.EndpointName = "Living room";
-        await core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", core.Token);
+        await core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", core.Token);
         Assert.Equal("Living room", core.Configuration.EndpointName);
         Assert.DoesNotContain(core.CallLog, call => call.Signature.Contains("::SetName("));
     }
@@ -81,7 +103,7 @@ public sealed class DeviceDefaultsTests
     public async Task BlankNameFailsWithNoCallAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true);
-        await Assert.ThrowsAsync<ArgumentException>(() => core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, " ", core.Token));
+        await Assert.ThrowsAsync<ArgumentException>(() => core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, " ", core.Token));
         Assert.Empty(core.CallLog);
         Assert.False(core.Configuration!.Enabled);
     }
@@ -93,7 +115,7 @@ public sealed class DeviceDefaultsTests
     public async Task RepeatedEnablePreservesExistingSettingsAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true, enabled: true);
-        await core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", core.Token);
+        await core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", core.Token);
         await core.Session.PingAsync(core.Token);
         Assert.Empty(core.CallLog);
         Assert.Equal("renderer", core.Configuration!.Mqa);
@@ -107,7 +129,7 @@ public sealed class DeviceDefaultsTests
     public async Task DsdStrategyWithoutDopKeepsItsValueAndTheOtherDefaultsApplyAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true, supportsDop: false);
-        RoonSqueezeboxIdentity identity = await core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", core.Token);
+        RoonDeviceIdentity identity = await core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", core.Token);
         Assert.True(identity.Enabled);
         Assert.True(core.Configuration!.DefaultsVerifiedAtEnable);
         Assert.Equal(0, core.Configuration.DsdStrategy);
@@ -121,7 +143,7 @@ public sealed class DeviceDefaultsTests
     public async Task MissingMacNeverFallsBackToTheOtherDeviceWithTheSameNameAsync()
     {
         await using TestCore core = await TestCore.ConnectAsync("02:aa:bb:cc:dd:ee", configuration: true);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", core.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", core.Token));
         Assert.Empty(core.CallLog);
         Assert.False(core.Configuration!.Enabled);
     }
@@ -134,7 +156,7 @@ public sealed class DeviceDefaultsTests
     {
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true);
         core.Configuration!.OffersMixing = false;
-        RoonSqueezeboxIdentity identity = await core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", core.Token);
+        RoonDeviceIdentity identity = await core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", core.Token);
         Assert.True(identity.Enabled);
         Assert.True(core.Configuration.DefaultsVerifiedAtEnable);
         Assert.Equal("none", core.Configuration.Mixing);
@@ -151,7 +173,7 @@ public sealed class DeviceDefaultsTests
         await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55", configuration: true);
         core.Configuration!.IgnoreDsdWrites = true;
         using CancellationTokenSource request = CancellationTokenSource.CreateLinkedTokenSource(core.Token);
-        Task<RoonSqueezeboxIdentity> enable = core.Session.EnableSqueezeboxWithDefaultsAsync(s_ownMac, "Studio", request.Token);
+        Task<RoonDeviceIdentity> enable = core.Session.EnableDeviceWithDefaultsAsync(s_ownKey, "Studio", request.Token);
         await core.Configuration.DsdWriteReceived.Task.WaitAsync(core.Token);
         request.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => enable);

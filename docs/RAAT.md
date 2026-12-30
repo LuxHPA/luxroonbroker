@@ -21,7 +21,9 @@ The datagrams are those of [ROON_PROTOCOL.md](ROON_PROTOCOL.md). The service id 
   after 1, 2, 4 seconds and so on up to every 15 minutes, and begins again when the Core disconnects, when it queries
   and when the network changes.
 
-The Core recognizes an enabled device by the id of the device and `machine_id`: both stay the same across starts.
+The Core recognizes an enabled device by the id of the device, `unique_id` and `machine_id`. The application keeps them
+the same across starts, and gives each installation its own `unique_id` and `machine_id`. How the Core lists the devices
+is in [ROON_PROTOCOL.md](ROON_PROTOCOL.md#the-device-of-a-player).
 
 ## Frames
 
@@ -69,7 +71,8 @@ that the output is lost.
   silence for one that has not when it must be heard. `Revision` changes when the Core replaces samples.
 - **Pause before the first sample.** The Core then resumes from a negative sample. The player gets sample 0, with its
   instant moved forward by the difference.
-- **Volume.** From 0 to 100, in steps of 1.
+- **Volume.** From 0 to 100, in steps of 1. The Core takes the volume and the mute the device holds when it connects,
+  so the player keeps them across starts.
 
 ## What the scripts cannot do
 

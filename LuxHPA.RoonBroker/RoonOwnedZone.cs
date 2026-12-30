@@ -6,7 +6,7 @@ using LuxHPA.RoonBroker.Protocol;
 
 namespace LuxHPA.RoonBroker;
 
-/// <summary>Commands restricted to one registered SlimProto MAC in this session</summary>
+/// <summary>Commands restricted to the device of one player in this session</summary>
 public sealed partial class RoonOwnedZone
 {
     #region Fields
@@ -17,9 +17,9 @@ public sealed partial class RoonOwnedZone
     private readonly RoonSession _session;
 
     /// <summary>
-    /// The MAC of the owned device
+    /// The key of the owned device
     /// </summary>
-    private readonly byte[] _mac;
+    private readonly RoonDeviceKey _key;
 
     #endregion
 
@@ -29,11 +29,11 @@ public sealed partial class RoonOwnedZone
     /// Creates the facade of a device of the session
     /// </summary>
     /// <param name="session">The session</param>
-    /// <param name="mac">The six bytes of the MAC of the device</param>
-    internal RoonOwnedZone(RoonSession session, byte[] mac)
+    /// <param name="key">The key of the device</param>
+    internal RoonOwnedZone(RoonSession session, RoonDeviceKey key)
     {
         this._session = session;
-        this._mac = mac.ToArray();
+        this._key = key;
     }
 
     #endregion
@@ -91,13 +91,13 @@ public sealed partial class RoonOwnedZone
     /// <summary>Opens a retained live query for the current owned queue</summary>
     public async Task<RoonQuery<TransportItem>> OpenQueueAsync(CancellationToken cancellationToken)
     {
-        Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
+        Api.Queue queue = this._session.RequireOwnedQueue(this._key);
         RoonResult<RoonObject> result = await this._session.InvokeAsync<RoonObject>(queue,
             "Sooloos.Broker.Api.Queue::ItemsQuery(Base.ResultCallback<Sooloos.Broker.Api.Query<Sooloos.Broker.Api.TransportItem>>)",
             [], PropertyType.Object, cancellationToken,
             () =>
             {
-                if (this._session.RequireOwnedQueue(this._mac).ObjectId != queue.ObjectId)
+                if (this._session.RequireOwnedQueue(this._key).ObjectId != queue.ObjectId)
                     throw new InvalidOperationException("The owned queue changed");
             });
         return new RoonQuery<TransportItem>(this._session, result, queue.ObjectId);
@@ -107,14 +107,14 @@ public sealed partial class RoonOwnedZone
     public async Task PlayFromQueueAsync(long transportItemId, CancellationToken cancellationToken)
     {
         await using RoonQuery<TransportItem> query = await this.OpenQueueAsync(cancellationToken);
-        Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
+        Api.Queue queue = this._session.RequireOwnedQueue(this._key);
         if (query.SourceObjectId != queue.ObjectId || !query.Items.Any(item => item.TransportItemId == transportItemId))
             throw new InvalidOperationException("The transport item does not belong to the owned queue");
         await this._session.CallAsync(queue.ObjectId!.Value, "Sooloos.Broker.Api.Queue::PlayFromHere(long)",
             new WireWriter().Int64(transportItemId).ToArray(), false, cancellationToken,
             () =>
             {
-                if (this._session.RequireOwnedQueue(this._mac).ObjectId != queue.ObjectId || !query.Items.Any(item => item.TransportItemId == transportItemId))
+                if (this._session.RequireOwnedQueue(this._key).ObjectId != queue.ObjectId || !query.Items.Any(item => item.TransportItemId == transportItemId))
                     throw new InvalidOperationException("The transport item no longer belongs to the owned queue");
             });
     }
@@ -128,7 +128,7 @@ public sealed partial class RoonOwnedZone
     public async Task RemoveOthersFromQueueAsync(CancellationToken cancellationToken)
     {
         await using RoonQuery<TransportItem> query = await this.OpenQueueAsync(cancellationToken);
-        int? current = this._session.RequireOwnedQueue(this._mac).CurrentItemIndex;
+        int? current = this._session.RequireOwnedQueue(this._key).CurrentItemIndex;
         TransportItem[] items = query.Items.Where((_, index) => index != current).ToArray();
         if (items.Length == 0)
             return;
@@ -137,7 +137,7 @@ public sealed partial class RoonOwnedZone
             false, cancellationToken,
             () =>
             {
-                if (this._session.RequireOwnedQueue(this._mac).CurrentItemIndex != current)
+                if (this._session.RequireOwnedQueue(this._key).CurrentItemIndex != current)
                     throw new InvalidOperationException("The current item of the owned queue changed");
             });
     }
@@ -149,11 +149,11 @@ public sealed partial class RoonOwnedZone
     /// <param name="cancellationToken">Deadline for sending</param>
     public async Task RemoveAllFromQueueAsync(CancellationToken cancellationToken)
     {
-        Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
+        Api.Queue queue = this._session.RequireOwnedQueue(this._key);
         await this._session.CallAsync(queue.ObjectId!.Value, "Sooloos.Broker.Api.Queue::RemoveAll()", [], false, cancellationToken,
             () =>
             {
-                if (this._session.RequireOwnedQueue(this._mac).ObjectId != queue.ObjectId)
+                if (this._session.RequireOwnedQueue(this._key).ObjectId != queue.ObjectId)
                     throw new InvalidOperationException("The owned queue changed");
             });
     }
@@ -376,7 +376,7 @@ public sealed partial class RoonOwnedZone
     private async Task CommandAsync(bool onEndpoint, string method, ArgumentValue[] arguments, bool expectsResponse,
         CancellationToken cancellationToken, Action<Endpoint>? validate = null)
     {
-        SqueezeboxAudioDevice device = this._session.RequireOwnedDevice(this._mac, false);
+        AudioDevice device = this._session.RequireOwnedDevice(this._key, false);
         byte[] bytes = await ValueCodec.ArgumentsAsync(this._session, arguments, cancellationToken);
         RoonObject target;
         string type;
@@ -393,7 +393,7 @@ public sealed partial class RoonOwnedZone
         byte[] reply = await this._session.CallAsync(target.ObjectId!.Value, "Sooloos.Broker.Api." + type + "::" + method, bytes, expectsResponse, cancellationToken,
             () =>
             {
-                SqueezeboxAudioDevice current = this._session.RequireOwnedDevice(this._mac, false);
+                AudioDevice current = this._session.RequireOwnedDevice(this._key, false);
                 ulong? currentTarget;
                 if (onEndpoint)
                     currentTarget = current.Endpoint!.ObjectId;
@@ -421,14 +421,14 @@ public sealed partial class RoonOwnedZone
     private async Task EditQueueAsync(RoonQuery<TransportItem> query, TransportItem[] items, string method, ArgumentValue[] arguments,
         bool expectsResponse, CancellationToken cancellationToken, Action? validate = null)
     {
-        Api.Queue queue = this._session.RequireOwnedQueue(this._mac);
+        Api.Queue queue = this._session.RequireOwnedQueue(this._key);
         if (query.SourceObjectId != queue.ObjectId)
             throw new InvalidOperationException("The owned queue changed");
         byte[] encoded = await ValueCodec.ArgumentsAsync(this._session, arguments, cancellationToken);
         byte[] reply = await this._session.CallAsync(queue.ObjectId!.Value, "Sooloos.Broker.Api.Queue::" + method, encoded, expectsResponse, cancellationToken,
             () =>
             {
-                if (this._session.RequireOwnedQueue(this._mac).ObjectId != queue.ObjectId)
+                if (this._session.RequireOwnedQueue(this._key).ObjectId != queue.ObjectId)
                     throw new InvalidOperationException("The owned queue changed");
                 foreach (TransportItem item in items)
                 {
@@ -471,13 +471,13 @@ public sealed partial class RoonOwnedZone
     #region Properties
 
     /// <summary>The current enabled, exclusive zone; throws when ownership cannot be resolved</summary>
-    public Zone Current => this._session.RequireOwnedDevice(this._mac, false).Endpoint!.Zone!;
+    public Zone Current => this._session.RequireOwnedDevice(this._key, false).Endpoint!.Zone!;
 
     /// <summary>The current zone, resolved again on every access</summary>
     public Zone Zone => this.Current;
 
     /// <summary>The owned endpoint and its volume units and limits</summary>
-    public Endpoint Endpoint => this._session.RequireOwnedDevice(this._mac, false).Endpoint!;
+    public Endpoint Endpoint => this._session.RequireOwnedDevice(this._key, false).Endpoint!;
 
     #endregion
 }
@@ -486,15 +486,13 @@ public sealed partial class RoonSession
 {
     #region Public methods
 
-    /// <summary>Creates a session-bound command facade for an exact registered SlimProto MAC</summary>
-    public RoonOwnedZone OwnedZone(byte[] expectedMac)
+    /// <summary>Creates a session-bound command facade for the device of a player</summary>
+    public RoonOwnedZone OwnedZone(RoonDeviceKey key)
     {
-        ArgumentNullException.ThrowIfNull(expectedMac);
-        if (expectedMac.Length != 6)
-            throw new ArgumentException("A SlimProto MAC must contain six bytes", nameof(expectedMac));
+        ArgumentNullException.ThrowIfNull(key);
         lock (this._sync)
             this.ThrowIfClosed();
-        return new RoonOwnedZone(this, expectedMac);
+        return new RoonOwnedZone(this, key);
     }
 
     #endregion
@@ -502,19 +500,18 @@ public sealed partial class RoonSession
     #region Internal methods
 
     /// <summary>
-    /// The device of a MAC, when it is enabled in an exclusive, resolved zone with an endpoint that names it
+    /// The device of a player, when it is enabled in an exclusive, resolved zone with an endpoint that names it
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <param name="allowDisabled">Whether a disabled device outside a shared zone is accepted too</param>
     /// <returns>The device</returns>
     /// <exception cref="InvalidOperationException">The device is absent or not owned</exception>
-    internal SqueezeboxAudioDevice RequireOwnedDevice(byte[] mac, bool allowDisabled)
+    internal AudioDevice RequireOwnedDevice(RoonDeviceKey key, bool allowDisabled)
     {
         lock (this._sync)
         {
-            RoonSqueezeboxIdentity identity = this.ResolveSqueezebox(mac) ?? throw new InvalidOperationException("The expected Squeezebox is not connected");
-            SqueezeboxAudioDevice device = this.FindAll<Transport>().SelectMany(t => t.SqueezeboxAudioDevices ?? [])
-                .Single(d => d.ObjectId == identity.DeviceObjectId);
+            RoonDeviceIdentity identity = this.ResolveDevice(key) ?? throw new InvalidOperationException("The expected device is not connected");
+            AudioDevice device = this.FindDevice(key)!;
             if (identity.Enabled == false && allowDisabled)
             {
                 if (device.Endpoint != null && !identity.HasExclusiveZone)
@@ -526,7 +523,7 @@ public sealed partial class RoonSession
                 || !resolved || !identity.HasExclusiveZone)
                 throw new InvalidOperationException("The device must be enabled in an exclusive, resolved zone");
             if (device.Endpoint.Device?.ObjectId != device.ObjectId)
-                throw new InvalidOperationException("The endpoint does not belong to the expected Squeezebox");
+                throw new InvalidOperationException("The endpoint does not belong to the expected device");
             return device;
         }
     }
@@ -534,14 +531,14 @@ public sealed partial class RoonSession
     /// <summary>
     /// The queue of the owned zone
     /// </summary>
-    /// <param name="mac">The MAC of the device</param>
+    /// <param name="key">The key of the device</param>
     /// <returns>The queue</returns>
     /// <exception cref="InvalidOperationException">The zone is not owned or its queue does not belong to it</exception>
-    internal Api.Queue RequireOwnedQueue(byte[] mac)
+    internal Api.Queue RequireOwnedQueue(RoonDeviceKey key)
     {
         lock (this._sync)
         {
-            Zone zone = this.RequireOwnedDevice(mac, false).Endpoint!.Zone!;
+            Zone zone = this.RequireOwnedDevice(key, false).Endpoint!.Zone!;
             Api.Queue queue = zone.Queue ?? throw new InvalidOperationException("The owned zone has no queue");
             if (queue.ObjectId == null || queue.Zone?.ObjectId != zone.ObjectId)
                 throw new InvalidOperationException("The queue does not belong to the owned zone");
