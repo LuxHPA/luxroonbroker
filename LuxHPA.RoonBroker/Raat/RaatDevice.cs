@@ -98,7 +98,7 @@ internal sealed class RaatDevice
             if (this._listener != null)
                 return;
             this._listener = CoreListener.Open(this._settings.Address, [0]);
-            _ = CoreListener.RunAsync(this._listener, this._settings.Core, this.AcceptAsync);
+            _ = CoreListener.RunAsync(this._listener, this._settings.IsCore, this.AcceptAsync);
         }
     }
 

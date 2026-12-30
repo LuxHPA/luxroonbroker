@@ -81,7 +81,7 @@ that the output is lost.
 ## What the scripts cannot do
 
 The scripts come from the network without a signature. The endpoint accepts connections from the address of the Core
-alone, and confines the scripts:
+alone, or from any address of this machine when the Core runs on it, and confines the scripts:
 
 - no files, processes, environment, native modules or debug interface: those libraries are not in the build;
 - no precompiled chunks, which Lua does not verify;

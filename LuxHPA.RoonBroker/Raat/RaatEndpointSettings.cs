@@ -3,6 +3,7 @@
 
 using System.Diagnostics.Tracing;
 using System.Net;
+using System.Net.Sockets;
 
 namespace LuxHPA.RoonBroker.Raat;
 
@@ -11,10 +12,45 @@ namespace LuxHPA.RoonBroker.Raat;
 /// </summary>
 public sealed class RaatEndpointSettings
 {
+    #region Internal methods
+
+    /// <summary>
+    /// Tells the Core from anyone else. A Core on this machine can use any of its addresses, whichever one was given for
+    /// it: the endpoint shows itself on every network, and the Core connects to the address it finds there.
+    /// </summary>
+    /// <param name="address">An IPv4 address</param>
+    /// <returns>True for an address of the Core</returns>
+    internal bool IsCore(IPAddress address) => address.Equals(this.Core) || (IsLocal(this.Core) && IsLocal(address));
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Tells the addresses of this machine: a socket can only be bound to one of them
+    /// </summary>
+    /// <param name="address">An IPv4 address</param>
+    /// <returns>True for an address of this machine</returns>
+    private static bool IsLocal(IPAddress address)
+    {
+        using Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        try
+        {
+            socket.Bind(new IPEndPoint(address, 0));
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    #endregion
+
     #region Properties
 
     /// <summary>
-    /// The IPv4 address of the Core, the only one the endpoint answers
+    /// The IPv4 address of the Core, the only machine the endpoint answers
     /// </summary>
     public required IPAddress Core { get; init; }
 

@@ -45,10 +45,10 @@ internal static class CoreListener
     /// Accepts connections until the listener is closed
     /// </summary>
     /// <param name="listener">The listening socket</param>
-    /// <param name="core">The address of the Core</param>
+    /// <param name="isCore">Tells the addresses of the Core</param>
     /// <param name="accepted">Takes each connection of the Core; the next one waits for it</param>
     /// <returns>The task that completes when the listener is closed</returns>
-    internal static async Task RunAsync(Socket listener, IPAddress core, Func<Socket, Task> accepted)
+    internal static async Task RunAsync(Socket listener, Func<IPAddress, bool> isCore, Func<Socket, Task> accepted)
     {
         while (true)
         {
@@ -66,7 +66,7 @@ internal static class CoreListener
                 // The client left before it was accepted
                 continue;
             }
-            if (!((IPEndPoint)socket.RemoteEndPoint!).Address.Equals(core))
+            if (!isCore(((IPEndPoint)socket.RemoteEndPoint!).Address))
             {
                 socket.Dispose();
                 continue;

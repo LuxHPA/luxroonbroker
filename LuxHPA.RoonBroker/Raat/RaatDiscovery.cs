@@ -223,7 +223,7 @@ internal sealed class RaatDiscovery : IDisposable
                     source.Address = replyAddress;
                 if (ushort.TryParse(query.GetValueOrDefault("_replyport"), out ushort replyPort))
                     source.Port = replyPort;
-                if (!source.Address.Equals(this._settings.Core))
+                if (!this._settings.IsCore(source.Address))
                     continue;
                 Dictionary<string, string?> answer = new Dictionary<string, string?>(identity);
                 if (query.TryGetValue("_tid", out string? transactionId))

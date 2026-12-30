@@ -86,7 +86,7 @@ internal sealed class RaatManager : IDisposable
         this._connected = connected;
         this._listener = CoreListener.Open(settings.Address, Enumerable.Range(FirstPort, PortCount));
         this.Port = ((IPEndPoint)this._listener.LocalEndPoint!).Port;
-        _ = CoreListener.RunAsync(this._listener, settings.Core, this.AcceptAsync);
+        _ = CoreListener.RunAsync(this._listener, settings.IsCore, this.AcceptAsync);
     }
 
     #endregion

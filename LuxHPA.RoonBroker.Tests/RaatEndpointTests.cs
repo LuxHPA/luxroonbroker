@@ -6,6 +6,7 @@ using LuxHPA.RoonBroker.Raat;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json.Nodes;
 
@@ -195,12 +196,28 @@ public sealed class RaatEndpointTests : IDisposable
     }
 
     /// <summary>
+    /// A Core on this machine is known by any address of the machine, not only by the one the settings give
+    /// </summary>
+    [Fact]
+    public async Task CoreOfThisMachineUsesAnyAddressAsync()
+    {
+        IPAddress network = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(o => o.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(o => o.GetIPProperties().UnicastAddresses)
+            .Select(o => o.Address)
+            .First(o => o.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(o));
+        using FakeCoreConnection manager = await FakeCoreConnection.ConnectAsync(await this.DiscoverAsync(network));
+        using FakeCoreConnection device = await FakeCoreConnection.ConnectAsync(await this.EnableAsync(manager));
+        await LoadEndpointScriptAsync(device);
+    }
+
+    /// <summary>
     /// The servers close the connections of anyone but the Core
     /// </summary>
     [Fact]
     public async Task OthersAreRefusedAsync()
     {
-        this.StartEndpoint(IPAddress.Parse("127.0.0.2"));
+        this.StartEndpoint(IPAddress.Parse("192.0.2.1"));
         UdpReceiveResult announce = await this._core.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(10));
         Dictionary<string, string?> properties = SoodMessage.Decode(SoodMessage.Query, announce.Buffer)!;
         using FakeCoreConnection other = await FakeCoreConnection.ConnectAsync(int.Parse(properties["tcp_port"]!));
@@ -221,7 +238,7 @@ public sealed class RaatEndpointTests : IDisposable
             local socket = uv.new_udp()
             assert(socket:bind("0.0.0.0", 9003) == nil)
             assert(socket:bind("0.0.0.0", 0) == 0)
-            local result, _, name = uv.udp_send(socket, "x", "127.0.0.2", 9)
+            local result, _, name = uv.udp_send(socket, "x", "192.0.2.1", 9)
             assert(result == nil and name == "AccessDenied")
             assert(not pcall(function() for _ = 1, 100 do uv.new_tcp() end end))
             assert(not pcall(stream.new, { sample_type = "pcm", sample_rate = 44100, bits_per_sample = 32, channels = 32 }, 1e8))

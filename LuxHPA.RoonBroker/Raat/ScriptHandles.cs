@@ -11,10 +11,10 @@ namespace LuxHPA.RoonBroker.Raat;
 /// alone.
 /// </summary>
 /// <param name="address">The local address of the sockets</param>
-/// <param name="core">The address of the Core</param>
+/// <param name="isCore">Tells the addresses of the Core</param>
 /// <param name="dispatch">Delivers an event to the scripts; its result completes with false when the session is over</param>
 /// <remarks>The functions run on the thread of the session</remarks>
-internal sealed class ScriptHandles(IPAddress address, IPAddress core, Func<object?[], Task<bool>> dispatch) : IDisposable
+internal sealed class ScriptHandles(IPAddress address, Func<IPAddress, bool> isCore, Func<object?[], Task<bool>> dispatch) : IDisposable
 {
     #region Constants
 
@@ -108,7 +108,7 @@ internal sealed class ScriptHandles(IPAddress address, IPAddress core, Func<obje
                     return s_success;
                 case "udp_send":
                     IPEndPoint target = new IPEndPoint(IPAddress.Parse(arguments.String(3)), arguments.Int32(4));
-                    if (!target.Address.Equals(core))
+                    if (!isCore(target.Address))
                         throw new SocketException((int)SocketError.AccessDenied);
                     this.Socket(arguments).SendTo(arguments.Bytes(2), target);
                     return s_success;
@@ -180,7 +180,7 @@ internal sealed class ScriptHandles(IPAddress address, IPAddress core, Func<obje
     {
         Handle handle = this.Find(id);
         handle.Socket!.Listen(backlog);
-        _ = CoreListener.RunAsync(handle.Socket, core, async socket =>
+        _ = CoreListener.RunAsync(handle.Socket, isCore, async socket =>
         {
             handle.Accepted = socket;
             if (!await dispatch(["connection", id]) || handle.Accepted != null)
@@ -244,7 +244,7 @@ internal sealed class ScriptHandles(IPAddress address, IPAddress core, Func<obje
             {
                 SocketReceiveFromResult result = await handle.Socket!.ReceiveFromAsync(buffer, new IPEndPoint(IPAddress.Any, 0));
                 IPEndPoint sender = (IPEndPoint)result.RemoteEndPoint;
-                if (handle.IsReceiving && sender.Address.Equals(core)
+                if (handle.IsReceiving && isCore(sender.Address)
                     && !await dispatch(["datagram", id, buffer.AsSpan(0, result.ReceivedBytes).ToArray(), sender.Address.ToString(), sender.Port]))
                     return;
             }

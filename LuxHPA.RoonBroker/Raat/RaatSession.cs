@@ -79,7 +79,7 @@ internal sealed class RaatSession
         this._device = device;
         this._settings = settings;
         this._link = new LinkConnection(socket, (id, request) => this.Post(o => this.OnRequest(o, id, request)), (type, body) => this.Post(o => this.Dispatch(o, "message", (long)type, body)));
-        this._handles = new ScriptHandles(settings.Address, settings.Core, this.DispatchAsync);
+        this._handles = new ScriptHandles(settings.Address, settings.IsCore, this.DispatchAsync);
     }
 
     #endregion
