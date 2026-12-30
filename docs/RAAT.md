@@ -67,6 +67,8 @@ that the output is lost.
   already read stay until newer ones need their place, because a resume starts from the sample heard at the stop. The
   scripts do not tell the player where the audio ends: `Holds` says whether a sample has arrived, and the player gives
   silence for one that has not when it must be heard. `Revision` changes when the Core replaces samples.
+- **Pause before the first sample.** The Core then resumes from a negative sample. The player gets sample 0, with its
+  instant moved forward by the difference.
 - **Volume.** From 0 to 100, in steps of 1.
 
 ## What the scripts cannot do

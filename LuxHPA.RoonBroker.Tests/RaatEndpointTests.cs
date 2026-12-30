@@ -4,6 +4,7 @@
 using LuxHPA.RoonBroker.Protocol;
 using LuxHPA.RoonBroker.Raat;
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json.Nodes;
@@ -88,7 +89,7 @@ public sealed class RaatEndpointTests : IDisposable
             await sender.GetStream().WriteAsync(piece);
             await Task.Delay(5);
         }
-        (RaatStream stream, long sample) = this._player.Playing!.Value;
+        (RaatStream stream, long sample, _) = this._player.Playing!.Value;
         Assert.Equal(50, sample);
         byte[] played = new byte[1400];
         using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -98,6 +99,14 @@ public sealed class RaatEndpointTests : IDisposable
 
         await device.CommandAsync("stop");
         Assert.Equal("stopped 7", await device.AnswerAsync());
+
+        // Two seconds before the first sample
+        long asked = Stopwatch.GetTimestamp();
+        await device.CommandAsync("start -88200");
+        Assert.Equal("started", await device.AnswerAsync());
+        (_, sample, long timestamp) = this._player.Playing!.Value;
+        Assert.Equal(0, sample);
+        Assert.InRange(Stopwatch.GetElapsedTime(asked, timestamp).TotalSeconds, 2, 12);
         sender.Close();
         Assert.Equal("closed", await device.AnswerAsync());
 

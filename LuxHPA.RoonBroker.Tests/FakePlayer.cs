@@ -39,7 +39,7 @@ internal sealed class FakePlayer : IRaatPlayer
     }
 
     /// <inheritdoc/>
-    public void Start(RaatStream stream, long sample, long timestamp) => this.Playing = (stream, sample);
+    public void Start(RaatStream stream, long sample, long timestamp) => this.Playing = (stream, sample, timestamp);
 
     /// <inheritdoc/>
     public void Stop()
@@ -98,9 +98,9 @@ internal sealed class FakePlayer : IRaatPlayer
     internal RaatFormat? Setup { get; private set; }
 
     /// <summary>
-    /// The stream playing and its first sample, null when stopped
+    /// The stream playing, its first sample and the timestamp of that sample, null when stopped
     /// </summary>
-    internal (RaatStream Stream, long Sample)? Playing { get; private set; }
+    internal (RaatStream Stream, long Sample, long Timestamp)? Playing { get; private set; }
 
     /// <summary>
     /// Released at every release of the output
