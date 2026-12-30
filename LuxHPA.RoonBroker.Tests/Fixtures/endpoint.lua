@@ -5,7 +5,6 @@
 -- words; the answers are messages of type 2.
 
 local words = require("words")
-local uv = require("luv")
 
 local clock, listener = uv.new_udp(), uv.new_tcp()
 local token, current, pending, position, channels = nil, nil, "", 0, -1

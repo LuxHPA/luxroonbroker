@@ -55,7 +55,7 @@ Each connection to a device is a session with a Lua state and a thread of its ow
 `load_script`: one with a `module` name is kept for `require`, the others run. The session ends when the connection
 closes, when a script fails outside `load_script`, or when it calls `os.exit`.
 
-`Raat/Bootstrap.lua` builds what the scripts use: `raat`, `buffer`, `stream`, `codec` and the part of `luv` for TCP,
+`Raat/Bootstrap.lua` builds what the scripts use: `raat`, `buffer`, `stream`, `codec` and `uv`, the part of `luv` for TCP,
 UDP and timers. Everything goes through one host function, served by `RaatSession`.
 
 One session at a time has the output of a player. A setup from another session takes it over, and the first one is told

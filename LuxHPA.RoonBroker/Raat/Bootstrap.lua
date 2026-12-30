@@ -260,7 +260,7 @@ package.loaded.stream = stream
 codec = { new = function(name) error("codec '" .. tostring(name) .. "' is not supported", 2) end }
 package.loaded.codec = codec
 
----- luv: the sockets and timers the scripts use ----
+---- luv: the sockets and timers the scripts use, which find it as the global uv ----
 
 local handles = {}
 local Handle = {}
@@ -313,7 +313,7 @@ function Handle:stop() return host("timer_stop", self.id) end
 
 local function getsockname(handle) return address(host("handle_address", handle.id)) end
 
-local uv = {
+uv = {
     new_tcp = new_handle("tcp"),
     new_udp = new_handle("udp"),
     new_timer = new_handle("timer"),
