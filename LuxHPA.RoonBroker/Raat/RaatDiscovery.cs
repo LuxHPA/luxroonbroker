@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxHPA.Protocol.Discovery;
 using LuxHPA.RoonBroker.Protocol;
 using System.Diagnostics.Tracing;
 using System.Net;
@@ -158,22 +159,13 @@ internal sealed class RaatDiscovery : IDisposable
     #region Private methods
 
     /// <summary>
-    /// The networks the group is used on
-    /// </summary>
-    /// <returns>The IPv4 addresses of the active interfaces, with their masks</returns>
-    private static IEnumerable<UnicastIPAddressInformation> Networks() => NetworkInterface.GetAllNetworkInterfaces()
-        .Where(o => o.OperationalStatus == OperationalStatus.Up && o.SupportsMulticast && o.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-        .SelectMany(o => o.GetIPProperties().UnicastAddresses)
-        .Where(o => o.Address.AddressFamily == AddressFamily.InterNetwork);
-
-    /// <summary>
     /// Joins the group on every network
     /// </summary>
     private void JoinGroup()
     {
         if (this._settings.Discovery != null)
             return;
-        foreach (UnicastIPAddressInformation network in Networks())
+        foreach (UnicastIPAddressInformation network in LocalNetwork.Addresses(multicast: true))
             try
             {
                 this._socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(s_group, network.Address));
@@ -283,15 +275,13 @@ internal sealed class RaatDiscovery : IDisposable
             this._socket.SendTo(announce, this._settings.Discovery.Value.Announce);
             return;
         }
-        foreach (UnicastIPAddressInformation network in Networks())
+        foreach (UnicastIPAddressInformation network in LocalNetwork.Addresses(multicast: true))
             try
             {
-                byte[] address = network.Address.GetAddressBytes();
-                byte[] mask = network.IPv4Mask.GetAddressBytes();
-                IPAddress broadcast = new IPAddress(address.Zip(mask, (a, m) => (byte)(a | ~m)).ToArray());
-                this._socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface, address);
+                this._socket.SetSocketOption(
+                    SocketOptionLevel.IP, SocketOptionName.MulticastInterface, network.Address.GetAddressBytes());
                 this._socket.SendTo(announce, new IPEndPoint(s_group, SoodMessage.Port));
-                this._socket.SendTo(announce, new IPEndPoint(broadcast, SoodMessage.Port));
+                this._socket.SendTo(announce, new IPEndPoint(LocalNetwork.BroadcastOf(network), SoodMessage.Port));
             }
             catch (SocketException exception)
             {

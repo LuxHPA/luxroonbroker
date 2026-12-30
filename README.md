@@ -11,11 +11,12 @@ For downloads and the user guide, see [luxhpa.github.io](https://luxhpa.github.i
 ## Build
 
 The build requires the .NET 10 SDK. The tests, and an application that hosts the RAAT endpoint, also need a C compiler:
-`cc`, or `cl` in a developer shell of Visual Studio on Windows. LuxDSP references the library by relative path, so clone this repository next to
-`luxdsp`.
+`cc`, or `cl` in a developer shell of Visual Studio on Windows. The library references `luxprotocol`, the protocol
+between LuxDSP and its players, by relative path, and LuxDSP references the library the same way, so clone the
+repositories side by side.
 
 ```sh
-git clone https://github.com/LuxHPA/luxroonbroker.git
+for repo in luxprotocol luxroonbroker; do git clone https://github.com/LuxHPA/$repo.git; done
 dotnet build luxroonbroker/LuxRoonBroker.slnx -c Release
 dotnet test luxroonbroker/LuxRoonBroker.slnx
 ```

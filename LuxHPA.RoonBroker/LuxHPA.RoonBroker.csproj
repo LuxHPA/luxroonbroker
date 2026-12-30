@@ -7,4 +7,7 @@
     <InternalsVisibleTo Include="LuxHPA.RoonBroker.Tests" />
     <EmbeddedResource Include="Raat/Bootstrap.lua" LogicalName="Bootstrap.lua" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../luxprotocol/LuxHPA.Protocol/LuxHPA.Protocol.csproj" />
+  </ItemGroup>
 </Project>
