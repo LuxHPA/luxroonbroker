@@ -268,10 +268,10 @@ public sealed class CodecTests
     public void SoodParserHandlesNullPropertyAndRejectsTruncation()
     {
         byte[] bytes = Convert.FromHexString("534f4f4402520161ffff0162000178");
-        Dictionary<string, string?> properties = RoonDiscovery.DecodeResponse(bytes)!;
+        Dictionary<string, string?> properties = SoodMessage.Decode(SoodMessage.Answer, bytes)!;
         Assert.Null(properties["a"]);
         Assert.Equal("x", properties["b"]);
-        Assert.Null(RoonDiscovery.DecodeResponse(bytes.AsSpan(0, bytes.Length - 1)));
+        Assert.Null(SoodMessage.Decode(SoodMessage.Answer, bytes.AsSpan(0, bytes.Length - 1)));
     }
 
     #endregion

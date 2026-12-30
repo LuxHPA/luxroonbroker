@@ -18,3 +18,8 @@ path = ".editorconfig"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Simone Filippini <info@simonefilippini.it>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "native/lua/**"
+SPDX-FileCopyrightText = "1994-2020 Lua.org, PUC-Rio"
+SPDX-License-Identifier = "MIT"

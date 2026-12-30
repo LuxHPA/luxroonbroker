@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../LuxHPA.RoonBroker/LuxHPA.RoonBroker.csproj" />
-    <None Include="Fixtures/*.hex" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/*.hex;Fixtures/*.lua" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="../native/LuxRaat.targets" />
 </Project>

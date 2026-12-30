@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LuxHPA.RoonBroker.Tests" />
+    <EmbeddedResource Include="Raat/Bootstrap.lua" LogicalName="Bootstrap.lua" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,37 @@
+<!-- SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it> -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Builds luxraat, the confined Lua state of the RAAT endpoint, with the C compiler of the host system and ships it
+     next to the assembly. Imported by the project that hosts a RaatEndpoint. -->
+<Project>
+
+  <PropertyGroup>
+    <LuxRaatFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">luxraat.dll</LuxRaatFile>
+    <LuxRaatFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libluxraat.dylib</LuxRaatFile>
+    <LuxRaatFile Condition="'$(LuxRaatFile)' == ''">libluxraat.so</LuxRaatFile>
+    <LuxRaatOutput>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)luxraat/</LuxRaatOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <LuxRaatHeader Include="$(MSBuildThisFileDirectory)lua/*.h" />
+    <!-- Without the libraries a script must not reach (io, os, package, debug) and linit.c, which opens them all. -->
+    <LuxRaatSource Include="$(MSBuildThisFileDirectory)luxraat.c;$(MSBuildThisFileDirectory)lua/*.c"
+                   Exclude="$(MSBuildThisFileDirectory)lua/liolib.c;$(MSBuildThisFileDirectory)lua/loslib.c;$(MSBuildThisFileDirectory)lua/loadlib.c;$(MSBuildThisFileDirectory)lua/ldblib.c;$(MSBuildThisFileDirectory)lua/linit.c" />
+  </ItemGroup>
+
+  <Target Name="CompileLuxRaat" Inputs="@(LuxRaatSource);@(LuxRaatHeader);$(MSBuildThisFileFullPath)"
+          Outputs="$(LuxRaatOutput)$(LuxRaatFile)">
+    <MakeDir Directories="$(LuxRaatOutput)" />
+    <!-- LUA_COMPAT_5_2 as in the makefile of Lua. cl runs in a developer shell of Visual Studio. -->
+    <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))" WorkingDirectory="$(LuxRaatOutput)"
+          Command="cl /nologo /O2 /MT /LD /DLUA_COMPAT_5_2 /Fe:$(LuxRaatFile) @(LuxRaatSource->'&quot;%(FullPath)&quot;', ' ')" />
+    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))"
+          Command="cc -std=c99 -O2 -fPIC -shared -Wno-string-plus-int -fvisibility=hidden -DLUA_COMPAT_5_2 -o &quot;$(LuxRaatOutput)$(LuxRaatFile)&quot; @(LuxRaatSource->'&quot;%(FullPath)&quot;', ' ') -lm" />
+  </Target>
+
+  <Target Name="BuildLuxRaat" BeforeTargets="AssignTargetPaths" DependsOnTargets="CompileLuxRaat">
+    <ItemGroup>
+      <None Include="$(LuxRaatOutput)$(LuxRaatFile)" Link="$(LuxRaatFile)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>
