@@ -196,6 +196,45 @@ public sealed class RaatEndpointTests : IDisposable
     }
 
     /// <summary>
+    /// The privacy of the zone stays in the configuration: a disabled player tells the Core in place, an enabled one
+    /// goes away and comes back with it
+    /// </summary>
+    [Fact]
+    public async Task PrivateZoneReachesTheCoreAsync()
+    {
+        using FakeCoreConnection manager = await FakeCoreConnection.ConnectAsync(await this.DiscoverAsync(IPAddress.Loopback));
+        await this.EnableAsync(manager);
+        Assert.False(this._endpoint!.IsPrivate(this._player));
+        Assert.True(this._endpoint.SetPrivate(this._player, true));
+        Assert.Equal("DeviceRemoved", (string?)(await manager.ResponseAsync()).Fields["status"]);
+        JsonObject added = (await manager.ResponseAsync()).Fields;
+        Assert.Equal("DeviceAdded", (string?)added["status"]);
+        Assert.True((bool?)added["device"]!["config"]!["external_config"]!["is_private"]);
+        Assert.True(this._endpoint.IsPrivate(this._player));
+
+        await manager.RequestAsync(new JsonObject { ["request"] = "enable_device", ["subscription_id"] = "again", ["device_id"] = this._player.Id.ToString() });
+        Assert.Equal("DeviceChanged", (string?)(await manager.ResponseAsync()).Fields["status"]);
+        Assert.Equal("Success", (string?)(await manager.ResponseAsync()).Fields["status"]);
+        await manager.RequestAsync(new JsonObject { ["request"] = "set_device_config", ["device_id"] = this._player.Id.ToString(), ["config"] = new JsonObject { ["external_config"] = new JsonObject { ["is_private"] = false } } });
+        Assert.Equal("DeviceRemoved", (string?)(await manager.ResponseAsync()).Fields["status"]);
+        Assert.Equal("DeviceAdded", (string?)(await manager.ResponseAsync()).Fields["status"]);
+        Assert.True((await manager.ResponseAsync()).IsFinal);
+        Assert.False(this._endpoint.IsPrivate(this._player));
+
+        Assert.True(this._endpoint.SetPrivate(this._player, true));
+        Assert.Equal("DeviceChanged", (string?)(await manager.ResponseAsync()).Fields["status"]);
+        Assert.True(this._endpoint.SetPrivate(this._player, true));
+        Assert.True(this._endpoint.SetPrivate(this._player, false));
+        JsonObject changed = (await manager.ResponseAsync()).Fields;
+        Assert.Equal("DeviceChanged", (string?)changed["status"]);
+        Assert.False((bool?)changed["device"]!["config"]!["external_config"]!["is_private"]);
+
+        this._endpoint.Remove(this._player);
+        Assert.Null(this._endpoint.IsPrivate(this._player));
+        Assert.False(this._endpoint.SetPrivate(this._player, true));
+    }
+
+    /// <summary>
     /// A Core on this machine is known by any address of the machine, not only by the one the settings give
     /// </summary>
     [Fact]

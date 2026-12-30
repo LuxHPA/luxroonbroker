@@ -73,6 +73,23 @@ public sealed class RaatEndpoint : IDisposable
     public void Remove(IRaatPlayer player) => this._manager.Remove(player);
 
     /// <summary>
+    /// Reads whether the zone of a player is private
+    /// </summary>
+    /// <param name="player">The player</param>
+    /// <returns>Null when the player is not shown to the Core</returns>
+    public bool? IsPrivate(IRaatPlayer player) => this._manager.IsPrivate(player);
+
+    /// <summary>
+    /// Makes the zone of a player private or not. The Roon apps hide a private zone, unless they run on the machine of
+    /// the endpoint; the Core shows it to the other clients, and does not group it. A change creates the zone of an
+    /// enabled player again, which stops its playback.
+    /// </summary>
+    /// <param name="player">The player</param>
+    /// <param name="isPrivate">True to make it private</param>
+    /// <returns>False when the player is not shown to the Core</returns>
+    public bool SetPrivate(IRaatPlayer player, bool isPrivate) => this._manager.SetPrivate(player, isPrivate);
+
+    /// <summary>
     /// Closes the connections of the Core and the servers
     /// </summary>
     public void Dispose()

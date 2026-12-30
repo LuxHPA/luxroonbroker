@@ -51,6 +51,11 @@ A request with the id `0xFFFFFFFF` gets no response.
 | `get_device_config`, `set_device_config` | the configuration the Core stores in the endpoint, which the player keeps |
 | `retry_device`, `refresh` | opens the server again; no effect |
 
+`external_config.is_private` of the configuration makes the zone private. The Core gives the zone the machine of the
+endpoint: the Roon apps on other machines hide it, the other clients see it, and the Core does not group it. The zone
+takes the value when the Core creates it, so a change, from `RaatEndpoint.SetPrivate` or from the Core, takes an enabled
+device away and shows it again, which stops its playback; the Core enables it again on its own.
+
 ## Sessions
 
 Each connection to a device is a session with a Lua state and a thread of its own. The Core sends its scripts with

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace LuxHPA.RoonBroker.Raat;
@@ -186,6 +187,19 @@ internal sealed class RaatDevice
         };
         configuration["unique_id"] = this.Id;
         return configuration;
+    }
+
+    /// <summary>
+    /// Makes the zone private or not in the configuration
+    /// </summary>
+    /// <param name="isPrivate">True to make it private</param>
+    internal void SetPrivate(bool isPrivate)
+    {
+        JsonObject configuration = this.Configuration();
+        if (configuration["external_config"] is not JsonObject external)
+            configuration["external_config"] = external = new JsonObject();
+        external["is_private"] = isPrivate;
+        this.Player.Configuration = configuration;
     }
 
     /// <summary>
@@ -451,6 +465,23 @@ internal sealed class RaatDevice
     /// The player
     /// </summary>
     internal IRaatPlayer Player { get; }
+
+    /// <summary>
+    /// True while the Core keeps the device enabled
+    /// </summary>
+    internal bool IsEnabled
+    {
+        get
+        {
+            lock (this._sync)
+                return this._listener != null;
+        }
+    }
+
+    /// <summary>
+    /// True when the configuration makes the zone private
+    /// </summary>
+    internal bool IsPrivate => (this.Player.Configuration?["external_config"] as JsonObject)?["is_private"]?.GetValueKind() == JsonValueKind.True;
 
     /// <summary>
     /// The identity of the device

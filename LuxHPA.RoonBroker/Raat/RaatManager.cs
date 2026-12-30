@@ -145,6 +145,35 @@ internal sealed class RaatManager : IDisposable
         }
     }
 
+    /// <summary>
+    /// Reads whether the zone of a player is private
+    /// </summary>
+    /// <param name="player">The player</param>
+    /// <returns>Null when the player is not there</returns>
+    internal bool? IsPrivate(IRaatPlayer player)
+    {
+        lock (this._sync)
+            return this._devices.GetValueOrDefault(player.Id.ToString())?.IsPrivate;
+    }
+
+    /// <summary>
+    /// Makes the zone of a player private or not
+    /// </summary>
+    /// <param name="player">The player</param>
+    /// <param name="isPrivate">True to make it private</param>
+    /// <returns>False when the player is not there</returns>
+    internal bool SetPrivate(IRaatPlayer player, bool isPrivate)
+    {
+        lock (this._sync)
+        {
+            if (!this._devices.TryGetValue(player.Id.ToString(), out RaatDevice? device))
+                return false;
+            if (device.IsPrivate != isPrivate)
+                this.Configure(device, () => device.SetPrivate(isPrivate));
+            return true;
+        }
+    }
+
     #endregion
 
     #region Private methods
@@ -240,8 +269,7 @@ internal sealed class RaatManager : IDisposable
                     });
                     break;
                 case "set_device_config" when device != null && request.ContainsKey("config"):
-                    device.Player.Configuration = request["config"]?.DeepClone() as JsonObject;
-                    this.Notify("DeviceChanged", device);
+                    this.Configure(device, () => device.Player.Configuration = request["config"]?.DeepClone() as JsonObject);
                     link.Respond(id, true, "Success");
                     break;
                 case "enable_device" or "retry_device" or "get_device_config" or "set_device_config" when deviceId != null && device == null:
@@ -254,6 +282,27 @@ internal sealed class RaatManager : IDisposable
                     link.Respond(id, true, "NotSupported");
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Changes the configuration of a device and tells the Core
+    /// </summary>
+    /// <param name="device">The device</param>
+    /// <param name="change">The change</param>
+    private void Configure(RaatDevice device, Action change)
+    {
+        bool wasPrivate = device.IsPrivate;
+        change();
+        if (device.IsEnabled && device.IsPrivate != wasPrivate)
+        {
+            // The Core reads the privacy only when it creates the zone
+            this.Remove(device.Player);
+            this.Add(device.Player);
+        }
+        else
+        {
+            this.Notify("DeviceChanged", device);
         }
     }
 
