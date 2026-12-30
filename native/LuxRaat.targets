@@ -8,7 +8,7 @@
     <LuxRaatFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">luxraat.dll</LuxRaatFile>
     <LuxRaatFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libluxraat.dylib</LuxRaatFile>
     <LuxRaatFile Condition="'$(LuxRaatFile)' == ''">libluxraat.so</LuxRaatFile>
-    <LuxRaatOutput>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)luxraat/</LuxRaatOutput>
+    <LuxRaatOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'luxraat'))</LuxRaatOutput>
   </PropertyGroup>
 
   <ItemGroup>
