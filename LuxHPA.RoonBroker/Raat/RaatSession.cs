@@ -20,7 +20,8 @@ internal sealed class RaatSession
     #region Constants
 
     /// <summary>
-    /// The most memory of the streams of a session, twice the largest one: 20 seconds of 768 kHz at 32 bits
+    /// The most memory of the streams of a session, which hold 20 seconds each: two of 768 kHz at 32 bits, or one of
+    /// DSD1024. The scripts give a stream back before they open the next one.
     /// </summary>
     private const long MaxStreamBytes = 256 * 1024 * 1024;
 

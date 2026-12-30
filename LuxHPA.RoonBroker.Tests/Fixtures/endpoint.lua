@@ -88,6 +88,8 @@ function commands.setup(sample_type, rate, bits, count, capacity)
         on_setup = function(success, result)
             if success then
                 token = result
+                -- As the Core does: two of the largest streams exceed the memory of a session
+                current = nil
                 current = stream.new(format, tonumber(capacity or 1000))
                 say("ready", uv.udp_getsockname(clock).port, uv.tcp_getsockname(listener).port)
             else

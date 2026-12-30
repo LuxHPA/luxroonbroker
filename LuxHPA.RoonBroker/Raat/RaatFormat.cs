@@ -5,7 +5,7 @@ namespace LuxHPA.RoonBroker.Raat;
 
 /// <summary>
 /// A sample format of a RAAT output. PCM is interleaved signed little-endian in packed samples; DSD is interleaved
-/// bytes of 8 samples of one channel.
+/// bytes of 8 samples of one channel, the first in the most significant bit.
 /// </summary>
 /// <param name="IsDsd">True for DSD, whose samples have 1 bit</param>
 /// <param name="SampleRate">Samples per second of one channel</param>

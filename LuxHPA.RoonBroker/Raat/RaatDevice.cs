@@ -241,7 +241,8 @@ internal sealed class RaatDevice
     /// </summary>
     /// <param name="token">The token of the setup</param>
     /// <param name="time">When the first sample must be heard, on the clock of the output</param>
-    /// <param name="sample">The first sample; a negative one is an instant before the beginning of the stream</param>
+    /// <param name="sample">The first sample; a negative one is an instant before the beginning of the stream, and one
+    /// of DSD can be inside a byte</param>
     /// <param name="stream">The stream</param>
     internal void Start(long token, long time, long sample, RaatStream stream)
     {
@@ -249,13 +250,11 @@ internal sealed class RaatDevice
         {
             this.Require(token);
             long ahead = time - ToNanoseconds(this._clock.Elapsed);
-            // The Core resumes from there after a pause that came before the first sample was heard
-            if (sample < 0)
-            {
-                ahead += (long)(-sample * (1e9 / stream.Format.SampleRate));
-                sample = 0;
-            }
-            this.Player.Start(stream, sample, Stopwatch.GetTimestamp() + (long)(ahead * (Stopwatch.Frequency / 1e9)));
+            // The Core resumes from the sample heard at the stop: before the beginning of the stream if nothing was heard
+            // yet, inside a byte if the format is DSD. The player starts from a frame, which has an instant of its own.
+            long first = Math.Max(0, sample - sample % stream.Format.FrameSamples);
+            ahead += (long)((first - sample) * (1e9 / stream.Format.SampleRate));
+            this.Player.Start(stream, first, Stopwatch.GetTimestamp() + (long)(ahead * (Stopwatch.Frequency / 1e9)));
         }
     }
 

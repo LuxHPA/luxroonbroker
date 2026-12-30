@@ -134,21 +134,29 @@ public sealed class RaatEndpointTests : IDisposable
         await first.CommandAsync("setup dsd 2822400 1 2");
         Assert.Equal("failed RAAT__OUTPUT_PLUGIN_STATUS_DEVICE_IN_USE", await first.AnswerAsync());
         this._player.Failure = null;
-        await SetUpAsync(first);
+        await SetUpAsync(first, "pcm 44100 16 2");
 
         using FakeCoreConnection second = await FakeCoreConnection.ConnectAsync(port);
         await LoadEndpointScriptAsync(second);
-        await SetUpAsync(second);
+        await SetUpAsync(second, "pcm 44100 16 2");
         Assert.Equal("lost", await first.AnswerAsync());
         this._player.LoseOutput();
         Assert.Equal("lost", await second.AnswerAsync());
+    }
 
-        static async Task SetUpAsync(FakeCoreConnection device)
-        {
-            await device.CommandAsync("setup pcm 44100 16 2");
-            Assert.StartsWith("path", await device.AnswerAsync());
-            Assert.StartsWith("ready", await device.AnswerAsync());
-        }
+    /// <summary>
+    /// The Core resumes DSD from the sample heard at the stop, which can be inside a byte: the player starts from the byte
+    /// </summary>
+    [Fact]
+    public async Task DsdStartsFromWholeBytesAsync()
+    {
+        using FakeCoreConnection manager = await FakeCoreConnection.ConnectAsync(await this.DiscoverAsync(IPAddress.Loopback));
+        using FakeCoreConnection device = await FakeCoreConnection.ConnectAsync(await this.EnableAsync(manager));
+        await LoadEndpointScriptAsync(device);
+        await SetUpAsync(device, "dsd 2822400 1 2");
+        await device.CommandAsync("start 18173708");
+        Assert.Equal("started", await device.AnswerAsync());
+        Assert.Equal(18173704, this._player.Playing!.Value.Sample);
     }
 
     /// <summary>
@@ -233,6 +241,18 @@ public sealed class RaatEndpointTests : IDisposable
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Sets up the output of the player
+    /// </summary>
+    /// <param name="device">The session that asks for it</param>
+    /// <param name="format">The format, in the words of the endpoint script</param>
+    private static async Task SetUpAsync(FakeCoreConnection device, string format)
+    {
+        await device.CommandAsync("setup " + format);
+        Assert.StartsWith("path", await device.AnswerAsync());
+        Assert.StartsWith("ready", await device.AnswerAsync());
+    }
 
     /// <summary>
     /// Starts the endpoint with the player

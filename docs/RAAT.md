@@ -69,6 +69,10 @@ that the output is lost.
   already read stay until newer ones need their place, because a resume starts from the sample heard at the stop. The
   scripts do not tell the player where the audio ends: `Holds` says whether a sample has arrived, and the player gives
   silence for one that has not when it must be heard. `Revision` changes when the Core replaces samples.
+- **DSD.** A byte holds 8 samples of one channel, the first in the most significant bit; the bytes of the channels
+  alternate. Positions, counts and rates are in samples of one channel. Without conversions in the Core, the bytes are
+  those of the file, compared at DSD64 and DSD128. Silence is the byte `0x69`. The Core can resume from a sample inside a
+  byte; the player gets the first sample of that byte.
 - **Pause before the first sample.** The Core then resumes from a negative sample. The player gets sample 0, with its
   instant moved forward by the difference.
 - **Volume.** From 0 to 100, in steps of 1. The Core takes the volume and the mute the device holds when it connects,
@@ -82,7 +86,7 @@ alone, and confines the scripts:
 - no files, processes, environment, native modules or debug interface: those libraries are not in the build;
 - no precompiled chunks, which Lua does not verify;
 - sockets on free ports that exchange data with the Core alone, 64 handles at most;
-- 32 MiB of memory, 256 MiB of streams, 100 million instructions for each event.
+- 32 MiB of memory, 256 MiB of streams (20 seconds of stereo DSD1024 take 216), 100 million instructions for each event.
 
 A script that exceeds a limit gets an error or loses its session; the other sessions and the process go on.
 
