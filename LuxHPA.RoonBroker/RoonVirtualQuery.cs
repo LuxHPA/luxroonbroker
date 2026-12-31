@@ -214,7 +214,9 @@ public sealed partial class RoonSession
     /// </summary>
     /// <param name="query">The virtual query</param>
     /// <param name="page">The number of the page</param>
-    /// <param name="cancellationToken">Deadline for the page</param>
+    /// <param name="cancellationToken">
+    /// Deadline for asking for the page, which is then waited for within <see cref="AnswerDeadline"/>
+    /// </param>
     /// <returns>The ids of the elements of the page</returns>
     internal async Task<ulong[]> RetainPageAsync(RoonObject query, int page, CancellationToken cancellationToken)
     {
@@ -229,6 +231,7 @@ public sealed partial class RoonSession
                 version = this._version;
             }
             await this.CallAsync(key.Query, query.WireName + "::RetainPage(int, Base.ResultCallback)", new WireWriter().Int32(page).ToArray(), true, cancellationToken);
+            using CancellationTokenSource pushes = new CancellationTokenSource(AnswerDeadline);
             while (true)
             {
                 lock (this._sync)
@@ -237,7 +240,7 @@ public sealed partial class RoonSession
                     if (this._graph.Pages.TryGetValue(key, out ulong[]? elements) && this.IsPageLoaded(elements))
                         return elements;
                 }
-                version = await this.WaitForChangeAsync(version, cancellationToken);
+                version = await this.WaitForChangeAsync(version, pushes.Token);
             }
         }
         finally

@@ -52,6 +52,29 @@ public sealed class ResultLifetimeTests
     }
 
     /// <summary>
+    /// A caller that gives up on a call the Core has not answered yet leaves the session to the others, and the result
+    /// that then arrives is released
+    /// </summary>
+    [Fact]
+    public async Task ACallGivenUpLeavesTheSessionToTheOthersAsync()
+    {
+        await using TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55");
+        Library library = core.Session.Service<Library>();
+        using CancellationTokenSource caller = CancellationTokenSource.CreateLinkedTokenSource(core.Token);
+        Task<RoonResult<Album>> given = library.GetAlbumAsync(7, caller.Token);
+        await core.AlbumRequested.Task.WaitAsync(core.Token);
+        await caller.CancelAsync();
+        // A call not sent yet is given up at once
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => library.GetAlbumAsync(7, caller.Token));
+
+        await core.Session.PingAsync(core.Token);
+        await core.PublishAlbumAsync();
+        await (await given).DisposeAsync();
+        Assert.Equal(new ulong[] { 100, 101, 102 }, core.ReleasedIds.OrderBy(id => id).ToArray());
+        Assert.Single(core.CallLog);
+    }
+
+    /// <summary>
     /// A page is asked for only after the collection in progress
     /// </summary>
     [Fact]

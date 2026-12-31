@@ -19,7 +19,7 @@ public sealed class VirtualQueryPageTests
     public void PageEventRecordsTheElementsOfThePage()
     {
         ObjectGraph graph = GraphWithPageEvent();
-        graph.Ingest(PageEvent(70, 3, 71, 72, 73));
+        graph.Ingest(TestCore.PageEvent(70, 3, 71, 72, 73));
         Assert.Equal(new ulong[] { 71, 72, 73 }, graph.Pages[new PageKey(70, 3)]);
     }
 
@@ -53,28 +53,12 @@ public sealed class VirtualQueryPageTests
     [Fact]
     public void UndefinedEventFails()
     {
-        Assert.Throws<InvalidDataException>(() => new ObjectGraph().Ingest(PageEvent(70, 0, 71)));
+        Assert.Throws<InvalidDataException>(() => new ObjectGraph().Ingest(TestCore.PageEvent(70, 0, 71)));
     }
 
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// A Page event of a virtual query
-    /// </summary>
-    /// <param name="query">The id of the query</param>
-    /// <param name="page">The number of the page</param>
-    /// <param name="elements">The ids of the elements of the page</param>
-    /// <returns>The event frame</returns>
-    private static Frame PageEvent(ulong query, int page, params ulong[] elements)
-    {
-        WireWriter list = new WireWriter().Int32(elements.Length);
-        foreach (ulong element in elements)
-            list.UInt64(element);
-        byte[] bytes = list.ToArray();
-        return new Frame(2, null, new WireWriter().UInt64(query).UInt32(232).Int32(page).Int32(bytes.Length).Bytes(bytes).ToArray());
-    }
 
     /// <summary>
     /// A graph with the Page event 232 and the DataChanged event 234 of a virtual query

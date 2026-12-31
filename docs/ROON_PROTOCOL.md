@@ -77,8 +77,10 @@ defined once per session.
 ## Calls
 
 A call reply starts with a status string: null, empty or `Success` is success; anything else throws
-`RoonCallException`. A cancelled or timed-out request, or a failed write, closes the session: the Core may already
-hold objects for it, and closing releases them.
+`RoonCallException`. A call once sent is waited for until the Core answers and pushes the objects of its result, even
+when its caller cancels it, so that the session claims those objects and releases them. A call without an answer within
+60 seconds, a ping or a collection past its deadline, or a failed write closes the session: the Core may already hold
+objects for it, and closing releases them.
 
 Some methods of the Core never reply. The library sends them without request id and waits for their effect in the
 pushed state.

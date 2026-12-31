@@ -59,10 +59,10 @@ public sealed class OwnershipTests
         RoonOwnedZone zone = core.Session.OwnedZone(key);
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayAsync(core.Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.SetVolumeAsync(1, core.Token));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayTrackAsync(1, [1], new PlayParameters(), core.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayTrackAsync(1, [1], new PlayParameters(), false, core.Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.OpenQueueAsync(core.Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlaySwimAsync([1], new SwimParameters(), core.Token));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayAlbumQueryAsync([1], new PlayParameters(), new AlbumQueryCriteria(), core.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => zone.PlayAlbumQueryAsync([1], new PlayParameters(), new AlbumQueryCriteria(), false, core.Token));
         await core.Session.PingAsync(core.Token);
         Assert.Empty(core.CallLog);
     }

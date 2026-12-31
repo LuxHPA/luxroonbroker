@@ -33,6 +33,11 @@ public sealed partial class RoonSession : IAsyncDisposable
     /// </summary>
     internal static readonly TimeSpan ReleaseDeadline = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// Deadline of the answer of the Core to a call it was sent, and of the pushes that complete the answer
+    /// </summary>
+    internal static readonly TimeSpan AnswerDeadline = TimeSpan.FromSeconds(60);
+
     #endregion
 
     #region Fields
@@ -359,13 +364,15 @@ public sealed partial class RoonSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Calls a method of a remote object, declaring its signature on first use
+    /// Calls a method of a remote object, declaring its signature on first use. A call once sent is waited for until
+    /// the Core answers, since what the Core creates for it stays bound until the session claims it: only a call without
+    /// an answer within <see cref="AnswerDeadline"/> closes the session.
     /// </summary>
     /// <param name="objectId">The id of the target object</param>
     /// <param name="signature">The full signature of the method</param>
     /// <param name="arguments">The encoded arguments</param>
     /// <param name="expectsResponse">Whether the call carries a request id and waits for the reply</param>
-    /// <param name="cancellationToken">Deadline for the call</param>
+    /// <param name="cancellationToken">Deadline for sending the call</param>
     /// <param name="validate">Checks the target again right before the call is written</param>
     /// <returns>The reply after its success status; empty for a call without response</returns>
     /// <exception cref="RoonCallException">The Core answered with a failure status</exception>
@@ -394,7 +401,10 @@ public sealed partial class RoonSession : IAsyncDisposable
             this._send.Release();
         }
 
-        byte[] body = await this.RequestAsync(3, new WireWriter().UInt64(objectId).UInt32(methodId).Bytes(arguments).ToArray(), cancellationToken, validate);
+        cancellationToken.ThrowIfCancellationRequested();
+        using CancellationTokenSource answer = new CancellationTokenSource(AnswerDeadline);
+        byte[] body = await this.RequestAsync(
+            3, new WireWriter().UInt64(objectId).UInt32(methodId).Bytes(arguments).ToArray(), answer.Token, validate);
         WireReader reader = new WireReader(body);
         CheckStatus(reader.String());
         return reader.Bytes(reader.Remaining).ToArray();
@@ -464,7 +474,10 @@ public sealed partial class RoonSession : IAsyncDisposable
     /// <param name="signature">The full signature of the method</param>
     /// <param name="arguments">The arguments</param>
     /// <param name="returnType">The encoding of the result</param>
-    /// <param name="cancellationToken">Deadline for the call; a failure after the reply closes the session</param>
+    /// <param name="cancellationToken">
+    /// Deadline for sending the call, whose result is then waited for within <see cref="AnswerDeadline"/>; a failure
+    /// after the reply closes the session
+    /// </param>
     /// <param name="validate">Checks the target again right before the call is written</param>
     /// <returns>The retained result</returns>
     /// <exception cref="ArgumentException">The target does not belong to this session</exception>
@@ -482,9 +495,10 @@ public sealed partial class RoonSession : IAsyncDisposable
             byte[] payload = await this.CallAsync(target.ObjectId.Value, signature, encoded, true, cancellationToken, validate);
             try
             {
-                object? value = await this.DecodeResultAsync(payload, returnType, cancellationToken);
+                using CancellationTokenSource pushes = new CancellationTokenSource(AnswerDeadline);
+                object? value = await this.DecodeResultAsync(payload, returnType, pushes.Token);
                 ulong[] roots = ValueCodec.References(value).Distinct().ToArray();
-                await this.WaitUntilLoadedAsync(roots, cancellationToken);
+                await this.WaitUntilLoadedAsync(roots, pushes.Token);
                 lock (this._sync)
                 {
                     foreach (ulong root in roots)
