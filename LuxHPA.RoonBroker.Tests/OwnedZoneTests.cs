@@ -131,15 +131,15 @@ public sealed class OwnedZoneTests
         await using RoonResult<PerformerLite> performer = await library.GetPerformerLiteAsync(9, core.Token);
         int held = core.CallLog.Count;
         RoonOwnedZone zone = core.Session.OwnedZone(s_ownKey);
-        await using (RoonResult<PlayFeedback> feedback = await zone.PlayTrackAsync(7, [1], new PlayParameters(), core.Token))
+        await using (RoonResult<PlayFeedback> feedback = await zone.PlayTrackAsync(7, [1], new PlayParameters(), false, core.Token))
             Assert.Null(feedback.Value);
-        await using (RoonResult<PlayFeedback> feedback = await zone.PlayAlbumAsync(8, [1], new PlayParameters(), true, false, core.Token))
+        await using (RoonResult<PlayFeedback> feedback = await zone.PlayAlbumAsync(8, [1], new PlayParameters(), true, false, false, core.Token))
             Assert.Null(feedback.Value);
-        await using (RoonResult<PlayFeedback> feedback = await zone.PlayPerformerAsync(9, [1], new PlayParameters(), true, core.Token))
+        await using (RoonResult<PlayFeedback> feedback = await zone.PlayPerformerAsync(9, [1], new PlayParameters(), true, false, core.Token))
             Assert.Null(feedback.Value);
         await using (RoonResult<PlayFeedback> feedback = await zone.PlaySwimAsync([1], new SwimParameters(), core.Token))
             Assert.Null(feedback.Value);
-        await using (RoonResult<PlayFeedback> feedback = await zone.PlayAlbumQueryAsync([1], new PlayParameters(), new AlbumQueryCriteria(), core.Token))
+        await using (RoonResult<PlayFeedback> feedback = await zone.PlayAlbumQueryAsync([1], new PlayParameters(), new AlbumQueryCriteria(), false, core.Token))
             Assert.Null(feedback.Value);
 
         // The outbound types are defined in the order of their first use: PlayParameters 1, SwimParameters 2, AlbumQueryCriteria 3

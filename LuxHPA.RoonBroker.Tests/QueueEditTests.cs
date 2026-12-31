@@ -136,43 +136,14 @@ public sealed class QueueEditTests
     #region Private methods
 
     /// <summary>
-    /// Connects a fixture whose device 10 owns the zone 32 through the endpoint 25; the queue 60 of the zone holds the
-    /// items 61 to 64, with the ids 1 to 4, which its query 70 lists in that order
+    /// Connects a fixture whose device 10 owns the zone 32 with the queue 60, and answers the query of its items
     /// </summary>
     /// <param name="currentIndex">The position of the current item of the queue; null for a queue type without it</param>
     /// <returns>The fixture</returns>
     private static async Task<TestCore> ConnectAsync(int? currentIndex)
     {
-        WireWriter queue = new WireWriter().Int32(1).UInt64(32);
-        TestCore.MemberDefinition[] queueMembers = [new TestCore.MemberDefinition("Zone", 23)];
-        if (currentIndex.HasValue)
-        {
-            queue.Int32(2).Int32(currentIndex.Value);
-            queueMembers = [.. queueMembers, new TestCore.MemberDefinition("CurrentItemIndex", 0)];
-        }
         TestCore core = await TestCore.ConnectAsync("02:11:22:33:44:55");
-        WireWriter query = new WireWriter().Int32(1).Int32(4).Int32(0);
-        for (ulong id = 61; id <= 64; id++)
-            query.UInt64(id);
-        List<Frame> frames =
-        [
-            TestCore.Define(13, "Endpoint", new TestCore.MemberDefinition("EndpointId", 4), new TestCore.MemberDefinition("Zone", 23),
-                new TestCore.MemberDefinition("Name", 20), new TestCore.MemberDefinition("Device", 23)),
-            TestCore.Define(14, "Zone", new TestCore.MemberDefinition("ZoneId", 4), new TestCore.MemberDefinition("Endpoints", 23),
-                new TestCore.MemberDefinition("Name", 20), new TestCore.MemberDefinition("Queue", 23)),
-            TestCore.Define(15, "Queue", queueMembers),
-            TestCore.Define(16, "TransportItem", new TestCore.MemberDefinition("TransportItemId", 1)),
-            TestCore.Define(17, "Query<Sooloos.Broker.Api.TransportItem>"),
-            TestCore.Push(25, 13, new WireWriter().Int32(1).ByteArray([25]).Int32(2).UInt64(32).Int32(3).String("aa").Int32(4).UInt64(10).Int32(0)) with { Header = 3 },
-            TestCore.Push(32, 14, new WireWriter().Int32(1).ByteArray([32]).Int32(2).UInt64(42).Int32(3).String("aa").Int32(4).UInt64(60).Int32(0)) with { Header = 3 },
-            TestCore.Push(42, 7, new WireWriter().Int32(1).UInt64(25)) with { Header = 3 },
-            TestCore.Push(60, 15, queue.Int32(0)) with { Header = 3 },
-        ];
-        for (ulong id = 61; id <= 64; id++)
-            frames.Add(TestCore.Push(id, 16, new WireWriter().Int32(1).Int64((long)id - 60).Int32(0)) with { Header = 3 });
-        frames.Add(TestCore.Push(70, 17, query) with { Header = 3 });
-        frames.Add(TestCore.Push(10, 4, new WireWriter().Int32(1).String("02:11:22:33:44:55").Int32(2).Boolean(true).Int32(3).UInt64(25).Int32(4).String("aa").Int32(0)));
-        await core.PublishAsync([.. frames]);
+        await core.PublishAsync(TestCore.QueueFixture.Frames(currentIndex));
         core.Responder = (target, signature) =>
         {
             WireWriter reply = new WireWriter().String("Success");

@@ -208,8 +208,13 @@ public sealed partial class RoonOwnedZone
             true, cancellationToken);
     }
 
-    /// <summary>Plays a track resolved by stable domain id in the current owned zone</summary>
-    public async Task<RoonResult<PlayFeedback>> PlayTrackAsync(long id, byte[] profileId, PlayParameters parameters, CancellationToken cancellationToken)
+    /// <summary>
+    /// Plays a track resolved by stable domain id in the current owned zone; with <c>replaceQueue</c> it takes the
+    /// place of the queue, which every play method leaves as it is until the item is resolved
+    /// </summary>
+    public async Task<RoonResult<PlayFeedback>> PlayTrackAsync(
+        long id, byte[] profileId, PlayParameters parameters, bool replaceQueue,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileId);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -219,11 +224,13 @@ public sealed partial class RoonOwnedZone
         return await this.TransportPlayAsync(zone, profileId,
             "PlayTrack(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.PlayParameters, Sooloos.Broker.Api.TrackBase, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, parameters, "Sooloos.Broker.Api.PlayParameters"), new ArgumentValue(PropertyType.Object, value, "Sooloos.Broker.Api.TrackBase")],
-            null, cancellationToken);
+            replaceQueue, null, cancellationToken);
     }
 
     /// <summary>Plays an album resolved by stable domain id in the current owned zone</summary>
-    public async Task<RoonResult<PlayFeedback>> PlayAlbumAsync(long id, byte[] profileId, PlayParameters parameters, bool favoritesOnly, bool includeHidden, CancellationToken cancellationToken)
+    public async Task<RoonResult<PlayFeedback>> PlayAlbumAsync(
+        long id, byte[] profileId, PlayParameters parameters, bool favoritesOnly, bool includeHidden, bool replaceQueue,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileId);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -234,11 +241,13 @@ public sealed partial class RoonOwnedZone
             "PlayAlbum(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.PlayParameters, Sooloos.Broker.Api.AlbumBase, bool, bool, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, parameters, "Sooloos.Broker.Api.PlayParameters"), new ArgumentValue(PropertyType.Object, value, "Sooloos.Broker.Api.AlbumBase"),
              new ArgumentValue(PropertyType.Bool, favoritesOnly, "bool"), new ArgumentValue(PropertyType.Bool, includeHidden, "bool")],
-            null, cancellationToken);
+            replaceQueue, null, cancellationToken);
     }
 
     /// <summary>Plays a performer resolved by stable domain id in the current owned zone</summary>
-    public async Task<RoonResult<PlayFeedback>> PlayPerformerAsync(long id, byte[] profileId, PlayParameters parameters, bool includeHidden, CancellationToken cancellationToken)
+    public async Task<RoonResult<PlayFeedback>> PlayPerformerAsync(
+        long id, byte[] profileId, PlayParameters parameters, bool includeHidden, bool replaceQueue,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileId);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -249,11 +258,12 @@ public sealed partial class RoonOwnedZone
             "PlayPerformer(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.PlayParameters, Sooloos.Broker.Api.PerformerBase, bool, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, parameters, "Sooloos.Broker.Api.PlayParameters"), new ArgumentValue(PropertyType.Object, value, "Sooloos.Broker.Api.PerformerBase"),
              new ArgumentValue(PropertyType.Bool, includeHidden, "bool")],
-            null, cancellationToken);
+            replaceQueue, null, cancellationToken);
     }
 
     /// <summary>Plays a station resolved by stable channel identity in the owned zone</summary>
-    public async Task<RoonResult<PlayFeedback>> PlayChannelAsync(byte[] channelId, byte[] profileId, CancellationToken cancellationToken)
+    public async Task<RoonResult<PlayFeedback>> PlayChannelAsync(
+        byte[] channelId, byte[] profileId, bool replaceQueue, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileId);
         Zone zone = this.Current;
@@ -262,11 +272,13 @@ public sealed partial class RoonOwnedZone
         return await this.TransportPlayAsync(zone, profileId,
             "PlayChannel(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.Channel, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, channel, "Sooloos.Broker.Api.Channel")],
-            null, cancellationToken);
+            replaceQueue, null, cancellationToken);
     }
 
     /// <summary>Plays a playlist resolved by stable identity, optionally beginning at its stable item id</summary>
-    public async Task<RoonResult<PlayFeedback>> PlayPlaylistAsync(byte[] playlistId, byte[] profileId, PlayParameters parameters, long? fromItemId, CancellationToken cancellationToken)
+    public async Task<RoonResult<PlayFeedback>> PlayPlaylistAsync(
+        byte[] playlistId, byte[] profileId, PlayParameters parameters, long? fromItemId, bool replaceQueue,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileId);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -283,6 +295,7 @@ public sealed partial class RoonOwnedZone
             "PlayPlaylist(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.PlayParameters, Sooloos.Broker.Api.Playlist, Sooloos.Broker.Api.PlaylistItem, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, parameters, "Sooloos.Broker.Api.PlayParameters"), new ArgumentValue(PropertyType.Object, playlist, "Sooloos.Broker.Api.Playlist"),
              new ArgumentValue(PropertyType.Object, fromItem, "Sooloos.Broker.Api.PlaylistItem")],
+            replaceQueue,
             () =>
             {
                 if (fromItem != null && (!query!.Items.Any(item => item.ObjectId == fromItem.ObjectId) || fromItem.Playlist?.ObjectId != playlist.ObjectId))
@@ -300,11 +313,13 @@ public sealed partial class RoonOwnedZone
         return await this.TransportPlayAsync(zone, profileId,
             "PlaySwim(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.SwimParameters, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, parameters, "Sooloos.Broker.Api.SwimParameters")],
-            null, cancellationToken);
+            false, null, cancellationToken);
     }
 
     /// <summary>Plays the albums of the library that match <paramref name="criteria"/> in the owned zone</summary>
-    public async Task<RoonResult<PlayFeedback>> PlayAlbumQueryAsync(byte[] profileId, PlayParameters parameters, AlbumQueryCriteria criteria, CancellationToken cancellationToken)
+    public async Task<RoonResult<PlayFeedback>> PlayAlbumQueryAsync(
+        byte[] profileId, PlayParameters parameters, AlbumQueryCriteria criteria, bool replaceQueue,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(profileId);
         ArgumentNullException.ThrowIfNull(parameters);
@@ -313,7 +328,7 @@ public sealed partial class RoonOwnedZone
         return await this.TransportPlayAsync(zone, profileId,
             "PlayAlbumQuery(Sooloos.Broker.Api.Zone, System.Sooid, Sooloos.Broker.Api.PlayParameters, Sooloos.Broker.Api.AlbumQueryCriteria, Base.ResultCallback<Sooloos.Broker.Api.PlayFeedback>)",
             [new ArgumentValue(PropertyType.Object, parameters, "Sooloos.Broker.Api.PlayParameters"), new ArgumentValue(PropertyType.Object, criteria, "Sooloos.Broker.Api.AlbumQueryCriteria")],
-            null, cancellationToken);
+            replaceQueue, null, cancellationToken);
     }
 
     #endregion
@@ -449,13 +464,18 @@ public sealed partial class RoonOwnedZone
     /// <param name="profileId">The profile that plays</param>
     /// <param name="method">The method of the transport, without its type</param>
     /// <param name="arguments">The arguments after the zone and the profile</param>
+    /// <param name="replaceQueue">Whether the queue is emptied right before the play</param>
     /// <param name="validate">Checks the arguments again right before sending, after the zone</param>
     /// <param name="cancellationToken">Deadline for the play</param>
     /// <returns>The retained feedback of the Core</returns>
-    private Task<RoonResult<PlayFeedback>> TransportPlayAsync(Zone zone, byte[] profileId, string method, ArgumentValue[] arguments,
-        Action? validate, CancellationToken cancellationToken)
+    private async Task<RoonResult<PlayFeedback>> TransportPlayAsync(
+        Zone zone, byte[] profileId, string method, ArgumentValue[] arguments, bool replaceQueue, Action? validate,
+        CancellationToken cancellationToken)
     {
-        return this._session.InvokeAsync<PlayFeedback>(this._session.Service<Transport>(), "Sooloos.Broker.Api.Transport::" + method,
+        if (replaceQueue)
+            await this.RemoveAllFromQueueAsync(cancellationToken);
+        return await this._session.InvokeAsync<PlayFeedback>(
+            this._session.Service<Transport>(), "Sooloos.Broker.Api.Transport::" + method,
             [new ArgumentValue(PropertyType.Object, zone, "Sooloos.Broker.Api.Zone"), new ArgumentValue(PropertyType.Sooid, profileId, "System.Sooid"), .. arguments],
             PropertyType.Object, cancellationToken,
             () =>

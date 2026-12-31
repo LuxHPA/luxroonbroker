@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LuxHPA.RoonBroker.Tests" />
+    <InternalsVisibleTo Include="LuxDsp.Sources.Roon.Tests" />
     <EmbeddedResource Include="Raat/Bootstrap.lua" LogicalName="Bootstrap.lua" />
   </ItemGroup>
   <ItemGroup>

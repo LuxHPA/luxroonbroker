@@ -137,6 +137,11 @@ internal sealed partial class TestCore : IAsyncDisposable
     }
 
     /// <summary>
+    /// Ends the connection at the end of the Core
+    /// </summary>
+    internal void Disconnect() => this._server.Dispose();
+
+    /// <summary>
     /// Writes frames followed by a flush, and waits until the session acknowledges the flush
     /// </summary>
     /// <param name="frames">The frames of the change batch</param>
@@ -189,6 +194,23 @@ internal sealed partial class TestCore : IAsyncDisposable
     }
 
     /// <summary>
+    /// A Page event of a virtual query, which the fixture defines as the event 232
+    /// </summary>
+    /// <param name="query">The id of the query</param>
+    /// <param name="page">The number of the page</param>
+    /// <param name="elements">The ids of the elements of the page</param>
+    /// <returns>The event frame</returns>
+    internal static Frame PageEvent(ulong query, int page, params ulong[] elements)
+    {
+        WireWriter list = new WireWriter().Int32(elements.Length);
+        foreach (ulong element in elements)
+            list.UInt64(element);
+        byte[] bytes = list.ToArray();
+        WireWriter body = new WireWriter().UInt64(query).UInt32(232).Int32(page).Int32(bytes.Length).Bytes(bytes);
+        return new Frame(2, null, body.ToArray());
+    }
+
+    /// <summary>
     /// A DEFTYPE frame of a type of the catalog
     /// </summary>
     /// <param name="id">The id of the remote type</param>
@@ -202,6 +224,21 @@ internal sealed partial class TestCore : IAsyncDisposable
         foreach (MemberDefinition member in members)
             writer.String("fixture " + fullName + "::" + member.Name).Int32(member.Type);
         return new Frame(7, null, writer.ToArray());
+    }
+
+    /// <summary>
+    /// Makes objects reachable from the root service, so that a collection keeps them
+    /// </summary>
+    /// <param name="ids">The ids of the objects</param>
+    internal Task HoldAsync(params ulong[] ids)
+    {
+        WireWriter held = new WireWriter().Int32(ids.Length);
+        foreach (ulong id in ids)
+            held.UInt64(id);
+        return this.PublishAsync(
+            Define(19, "DataList<Sooloos.Broker.Api.Held>"),
+            Push(90, 19, held) with { Header = 3 },
+            Push(5, 1, new WireWriter().Int32(1).UInt64(6).Int32(2).UInt64(50).Int32(3).UInt64(90).Int32(0)));
     }
 
     /// <summary>
@@ -344,8 +381,7 @@ internal sealed partial class TestCore : IAsyncDisposable
             return;
         if (this.Playlists != null && await this.Playlists.HandleAsync(this, target, signature, frame.RequestId))
             return;
-        // A page is never answered: the tests only watch when it is asked for
-        if (!frame.RequestId.HasValue || signature.Contains("::RetainPage(", StringComparison.Ordinal))
+        if (!frame.RequestId.HasValue)
             return;
         byte[]? reply = this.Responder?.Invoke(target, signature);
         if (reply != null)
@@ -353,6 +389,9 @@ internal sealed partial class TestCore : IAsyncDisposable
             await this.SendAsync(new Frame(0xc0, frame.RequestId, reply));
             return;
         }
+        // A page the test does not answer: it only watches when it is asked for
+        if (signature.Contains("::RetainPage(", StringComparison.Ordinal))
+            return;
         Assert.Equal(50ul, target);
         Assert.Contains("::GetAlbum(", signature);
         await this.SendAsync(new Frame(0xc0, frame.RequestId, new WireWriter().String("Success").UInt64(100).ToArray()));
@@ -395,7 +434,8 @@ internal sealed partial class TestCore : IAsyncDisposable
     {
         Frame[] definitions =
         [
-            Define(1, "Broker", new MemberDefinition("Transport", 23), new MemberDefinition("Library", 23)),
+            Define(1, "Broker", new MemberDefinition("Transport", 23), new MemberDefinition("Library", 23),
+                new MemberDefinition("Held", 23)),
             Define(2, "Transport", new MemberDefinition("SqueezeboxAudioDevices", 23), new MemberDefinition("Endpoints", 23), new MemberDefinition("Zones", 23), new MemberDefinition("RaatServers", 23)),
             Define(3, "DataList<Sooloos.Broker.Api.SqueezeboxAudioDevice>"),
             Define(4, "SqueezeboxAudioDevice", new MemberDefinition("MacAddress", 20), new MemberDefinition("IsEnabled", 2), new MemberDefinition("Endpoint", 23), new MemberDefinition("Name", 20)),
